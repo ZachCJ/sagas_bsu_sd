@@ -15,20 +15,22 @@
  *   curl -X POST http://localhost:3001/records \
  *     -H 'content-type: application/json' \
  *     -d '{
- *       "id": "rec-100",
  *       "siteId": "site-001",
  *       "contributorId": "guest-abc",
  *       "text": "My great-grandmother cooked in the boarding house kitchen.",
  *       "language": "en",
  *       "submission": "submitted",
  *       "media": [],
+ *       "choices": {
+ *         "rightToShare": true, "studentAccess": false, "public": "later",
+ *         "location": "remove", "mentionsPeople": "not_sure"
+ *       },
+ *       "termsVersion": "provisional-0.1",
  *       "createdAt": "2026-09-07T12:00:00Z"
  *     }'
  */
 import express from "express";
-
-//import { sourceRecord } from "@sagas/contracts";
-//import { pool } from "./db";
+//Note: Record moved to recordsRouter under filepath mentioned below
 
 /**
  * Initializing routing bases for sections of the API.
