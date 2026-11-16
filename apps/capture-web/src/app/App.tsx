@@ -3,6 +3,8 @@ import { Link, Route, Routes } from "react-router";
 
 import Homepage from "./homepage";
 import SiteRecordsPage from "./SiteRecordsPage";
+import PendingTranslationsPage from "./PendingTranslationsPage";
+import TranslationPage from "./TranslationPage";
 
 /**
  * Can be thought of as the app's pages or table of contents. Decides which page to
@@ -10,6 +12,8 @@ import SiteRecordsPage from "./SiteRecordsPage";
  *
  *   /                 the homepage: the story map
  *   /sites/:siteId    every record at one place, reached by clicking a node
+ *   /translations     records waiting for a translation, filterable by ?language=
+ *   /translations/:recordId   give a translation of one record
  *
  * The router itself is set up in main.tsx.
  */
@@ -20,6 +24,8 @@ export default function App() {
     <Routes>
       <Route path="/" element={<Homepage />} />
       <Route path="/sites/:siteId" element={<SiteRecordsPage />} />
+      <Route path="/translations" element={<PendingTranslationsPage />} />
+      <Route path="/translations/:recordId" element={<TranslationPage />} />
       <Route
         // Catches every other address and shows "Page not found"
         path="*"

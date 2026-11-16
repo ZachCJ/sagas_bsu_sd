@@ -167,3 +167,40 @@ main {
   white-space: nowrap;
   border: 0;
 }
+
+/* Records waiting for a translation, and the form for giving one. */
+.translation-list {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: 1rem;
+}
+.translation-item {
+  border-top: 1px solid #ddd;
+  padding-top: 1rem;
+}
+.translation-item__language {
+  font-weight: 600;
+  margin-bottom: 0.25rem;
+}
+.translation-item__text {
+  font-size: 1.1rem;
+  white-space: pre-wrap;
+}
+.translation-item__meta {
+  color: #555;
+  font-size: 0.9rem;
+}
+.translation-form {
+  display: grid;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+.translation-form textarea {
+  width: 100%;
+  max-width: 48rem;
+  font: inherit;
+}
+.translation-form button {
+  justify-self: start;
+}

@@ -4,6 +4,7 @@
 // import LocationMap from "./LocationMap";
 // import MapErrorBoundary from "./MapErrorBoundary";
 import StoryMap from "./StoryMap";
+import { Link } from "react-router";
 
 /**
  * Declares and exports the Homepage React component.
@@ -25,6 +26,10 @@ export default function Homepage() {
         </p>
         <StoryMap />
       </section>
+
+      <p>
+        <Link to="/translations">Records waiting for a translation</Link>
+      </p>
 
       {/*
         Location picker, commented out so the homepage shows one map.
