@@ -101,21 +101,21 @@ recordsRouter.get("/pending-translation", async (req, res) => {
 /**
  * One record, by `?id=`. Ids are UUIDs (012_uuid_ids.sql), so a missing id or
  * one that isn't a UUID can't name a record and answers 404.
- * 
+ *
  * The new "choices" variable must be in the format:
  *  "choices": {
  *       "rightToShare": true -,
  *       "studentAccess": true or false,
  *       "public": 'yes' | 'later' | 'no',
  *       "location" 'keep' | 'distance_only' | 'remove',
- *       "mentionsPeople": 'no' | 'living' | 'died' | 'not_sure',   
+ *       "mentionsPeople": 'no' | 'living' | 'died' | 'not_sure',
  *   }
- *   
- *   in a json form. 
+ *
+ *   in a json form.
  *
  * The new "termsVerions" field must be in the format:
  * "termsVersion": "#"
- * 
+ *
  * Where '#' is a digit in a json
  */
 recordsRouter.get("/", async (req, res) => {
@@ -126,7 +126,7 @@ recordsRouter.get("/", async (req, res) => {
     return;
   }
 
-  const { rows } = await pool.query<Record<string, unknown>>(
+  const { rows } = await pool.query(
     `select records.id,
             records.site_id,
             records.contributor_id,
@@ -152,8 +152,6 @@ recordsRouter.get("/", async (req, res) => {
     return;
   }
 
-  // Commented out so the response is sent once, by the line below.
-  // res.json(rows[0]);
   res.status(200).json(rows[0] ? toRecord(rows[0]) : null);
 });
 
