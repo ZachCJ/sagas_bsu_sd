@@ -3,8 +3,11 @@
 
 // import LocationMap from "./LocationMap";
 // import MapErrorBoundary from "./MapErrorBoundary";
-import StoryMap from "./StoryMap";
 import { Link } from "react-router";
+
+import StoryMap from "./StoryMap";
+
+import "../features/audio/audio.css";
 
 /**
  * Declares and exports the Homepage React component.
@@ -19,6 +22,9 @@ export default function Homepage() {
 
   return (
     <main>
+      <nav className="audio-test-nav" aria-label="Test pages">
+        <Link to="/audio-demo">AudioPageTest</Link>
+      </nav>
       <section aria-labelledby="story-map-heading">
         <h2 id="story-map-heading">Where the stories come from</h2>
         <p>
