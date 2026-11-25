@@ -3,8 +3,11 @@ import { Link, Route, Routes } from "react-router";
 
 import AudioDemoPage from "../features/audio/AudioDemoPage";
 import AudioListPage from "../features/audio/AudioListPage";
+import CreateRecordPage from "./CreateRecordPage";
 import Homepage from "./homepage";
 import PendingTranslationsPage from "./PendingTranslationsPage";
+import RecordPage from "./RecordPage";
+import SearchPage from "./SearchPage";
 import SiteRecordsPage from "./SiteRecordsPage";
 import TranslationPage from "./TranslationPage";
 
@@ -32,6 +35,10 @@ export default function App() {
       <Route path="/audio-demo" element={<AudioListPage />} />
       {/* Play one recording */}
       <Route path="/audio-demo/:sampleId" element={<AudioDemoPage />} />
+      <Route path="/records/new" element={<CreateRecordPage />} />
+      <Route path="/records/:id" element={<RecordPage />} />
+      <Route path="/search" element={<SearchPage />} />
+
       <Route
         // Catches every other address and shows "Page not found"
         path="*"
