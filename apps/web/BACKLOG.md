@@ -499,8 +499,10 @@ at that detail and the rest of the claim reads as undisputed.
 - The claim's own reading stays in place in the sentence, and the competing
   readings sit visibly beside it. Nothing marks either as the answer, and there
   is no vote count.
-- A dispute of the whole claim names no replacement for this detail, and it still shows,
-  as an objection with its reasoning.
+- A dispute of the whole claim still shows, as an objection with its reasoning. It's in the
+  claim's `disputes` and not in `detailStatuses`, because it points at no detail. Show it beside
+  the claim it disputes, either as another version side by side or in the claims that open under
+  the selected phrase.
 
 See "Disagreement lands on one detail" in
 `packages/fixtures/README.md`. The corner shop site at `t2` has a clean example.
