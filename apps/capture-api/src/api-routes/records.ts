@@ -98,8 +98,84 @@ recordsRouter.get("/pending-translation", async (req, res) => {
 });
 
 /**
- * One record, by `?id=`. Ids are UUIDs (012_uuid_ids.sql), so a missing id or
- * one that isn't a UUID can't name a record and answers 404.
+ * Record counts grouped by site_id (excluding drafts).
+ * Optional `?siteIds=id1,id2,...` limits the response to specific sites.
+ */
+recordsRouter.get("/counts", async (req, res) => {
+  const { siteIds } = req.query;
+
+  if (typeof siteIds === "string") {
+    const ids = siteIds
+      .split(",")
+      .map((s) => s.trim())
+      .filter((s) => s.length > 0);
+    if (ids.length === 0) {
+      res.status(200).json({});
+      return;
+    }
+
+    const { rows } = await pool.query<{ site_id: string; count: number }>(
+      `select site_id, count(*)::int as count
+         from records
+        where submission <> 'draft'
+          and site_id = any($1::text[])
+        group by site_id`,
+      [ids],
+    );
+    const counts: Record<string, number> = {};
+    for (const row of rows) {
+      counts[row.site_id] = row.count;
+    }
+    res.status(200).json(counts);
+    return;
+  }
+
+  const { rows } = await pool.query<{ site_id: string; count: number }>(
+    `select site_id, count(*)::int as count
+       from records
+      where submission <> 'draft'
+      group by site_id`,
+  );
+  const counts: Record<string, number> = {};
+  for (const row of rows) {
+    counts[row.site_id] = row.count;
+  }
+  res.status(200).json(counts);
+});
+
+const RECORD_SELECT = `select records.id,
+            records.site_id,
+            records.contributor_id,
+            records.note,
+            coalesce(records."text", written_records.file_data) as "text",
+            records.language,
+            records.captured_at,
+            records.submission,
+            records.choices,
+            records.terms_version,
+            records.link,
+            records.parent,
+            records.collection_id,
+            records.created_at
+       from records
+       left join written_records on written_records.record_id = records.id`;
+
+/**
+ * Looks up a single source record by UUID.
+ */
+async function fetchRecordById(id: string) {
+  const { rows } = await pool.query<Record<string, unknown>>(
+    `${RECORD_SELECT}
+      where records.id = $1`, //Note to self (Westley): I probably need to change this '$1'. It's most likely a placeholder
+    [id],
+  );
+  return rows[0] ? toRecord(rows[0]) : null;
+}
+
+/**
+ * One record, by `?id=`, or all non-draft records for a site by `?siteId=`.
+ * Ids are UUIDs (012_uuid_ids.sql), so a missing id or one that isn't a UUID
+ * can't name a record and answers 404.
  *
  * The new "choices" variable must be in the format:
  *  "choices": {
@@ -118,40 +194,51 @@ recordsRouter.get("/pending-translation", async (req, res) => {
  * Where '#' is a digit in a json
  */
 recordsRouter.get("/", async (req, res) => {
-  const { id } = req.query;
+  const { id, siteId } = req.query;
+
+  if (typeof siteId === "string" && siteId.trim().length > 0) {
+    const { rows } = await pool.query<Record<string, unknown>>(
+      `${RECORD_SELECT}
+      where records.site_id = $1
+        and records.submission <> 'draft'
+      order by records.created_at desc`,
+      [siteId.trim()],
+    );
+    res.status(200).json(rows.map(toRecord));
+    return;
+  }
 
   if (typeof id !== "string" || !UUID_PATTERN.test(id)) {
     res.status(404).json({ error: "Record not found." });
     return;
   }
 
-  const { rows } = await pool.query<Record<string, unknown>>(
-    `select records.id,
-            records.site_id,
-            records.contributor_id,
-            records.note,
-            coalesce(records."text", written_records.file_data) as "text",
-            records.language,
-            records.captured_at,
-            records.submission,
-            records.choices,
-            records.terms_version,
-            records.link,
-            records.parent,
-            records.collection_id,
-            records.created_at
-       from records
-       left join written_records on written_records.record_id = records.id
-      where records.id = $1`, //Note to self (Westley): I probably need to change this '$1'. It's most likely a placeholder
-      [id],
-  );
-
-  if (rows.length === 0) {
+  const found = await fetchRecordById(id);
+  if (!found) {
     res.status(404).json({ error: "Record not found." });
     return;
   }
 
-  res.status(200).json(rows[0] ? toRecord(rows[0]) : null);
+  res.status(200).json(found);
+});
+
+/**
+ * One record by UUID path parameter (`GET /records/:id`).
+ */
+recordsRouter.get("/:id", async (req, res) => {
+  const { id } = req.params;
+  if (typeof id !== "string" || !UUID_PATTERN.test(id)) {
+    res.status(404).json({ error: "Record not found." });
+    return;
+  }
+
+  const found = await fetchRecordById(id);
+  if (!found) {
+    res.status(404).json({ error: "Record not found." });
+    return;
+  }
+
+  res.status(200).json(found);
 });
 
 ////////////////////////////

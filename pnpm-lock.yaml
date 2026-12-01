@@ -14,7 +14,7 @@ catalogs:
       version: 9.39.5
     mapbox-gl:
       specifier: ^3.11.0
-      version: 3.28.1
+      version: 3.36.0
     prettier:
       specifier: ^3.4.2
       version: 3.9.6
@@ -261,7 +261,7 @@ importers:
         version: link:../../packages/read-model
       mapbox-gl:
         specifier: 'catalog:'
-        version: 3.28.1
+        version: 3.36.0
       next:
         specifier: ^15.1.6
         version: 15.5.29(@types/node@22.20.1)(react-dom@19.0.0(react@19.0.0))(react@19.0.0)
@@ -2437,9 +2437,6 @@ packages:
 
   magic-string@0.30.21:
     resolution: {integrity: sha512-vd2F4YUyEXKGcLHoq+TEyCjxueSeHnFxyyjNp80yg0XV4vUhnDer/lvvlqM/arB5bXQN5K2/3oinyCRyx8T2CQ==}
-
-  mapbox-gl@3.28.1:
-    resolution: {integrity: sha512-f8bCHFzZ51bKig7rnD7e08aoFLOV3MNFZduspZ4lgOgiaNVp9sw4NSWcgo3IWTyekYKKXjiICD2BP2o4DiYfxw==}
 
   mapbox-gl@3.36.0:
     resolution: {integrity: sha512-hW22K2W+rMsxf2Xbs0RjgpDSC5mmQ2QRQGOVIsEff37wL9g7W0X3aIIPeVAWV/QEbOm/haxTv0mJW+SMDMa+Pw==}
@@ -5313,8 +5310,6 @@ snapshots:
   magic-string@0.30.21:
     dependencies:
       '@jridgewell/sourcemap-codec': 1.5.5
-
-  mapbox-gl@3.28.1: {}
 
   mapbox-gl@3.36.0: {}
 
