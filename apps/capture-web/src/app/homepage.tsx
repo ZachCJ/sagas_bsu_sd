@@ -11,6 +11,7 @@ import type { SubmitEvent } from "react";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router";
 
+import { useOptionalGuestAuth } from "./GuestAuthContext";
 import StoryMap from "./StoryMap";
 
 import "../features/audio/audio.css";
@@ -28,6 +29,7 @@ export default function Homepage() {
 
   const navigate = useNavigate();
   const [searchText, setSearchText] = useState("");
+  const auth = useOptionalGuestAuth();
 
   /**
    * Opens the search page for the text in the homepage search box.
@@ -48,6 +50,34 @@ export default function Homepage() {
 
   return (
     <main>
+      {auth && (
+        <div className="guest-banner" aria-live="polite">
+          {auth.status === "authenticated" && auth.guest && (
+            <>
+              <span>
+                Signed in as <strong>{auth.guest.displayName}</strong>
+              </span>
+              <button type="button" onClick={auth.signOut}>
+                Sign out
+              </button>
+            </>
+          )}
+          {auth.status === "pending" && (
+            <span>
+              Guest profile incomplete —{" "}
+              <Link to="/records/new">finish setup</Link> within 24 hours.
+            </span>
+          )}
+          {auth.status === "anonymous" && (
+            <span>
+              Browsing anonymously. A guest profile is created when you{" "}
+              <Link to="/records/new">add a record</Link>.
+            </span>
+          )}
+          {auth.status === "checking" && <span>Checking guest session…</span>}
+        </div>
+      )}
+
       <nav aria-label="Records">
         <Link to="/records/new">Add a record</Link>
         <form onSubmit={handleSearch} role="search">

@@ -204,3 +204,38 @@ main {
 .translation-form button {
   justify-self: start;
 }
+
+/* ---------- Guest profiles & onboarding ---------- */
+
+.guest-banner {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.6rem 0.85rem;
+  margin-bottom: 1rem;
+  background: #f6f7f8;
+  border: 1px solid #d8dce0;
+  border-radius: 6px;
+  font-size: 0.92rem;
+}
+
+.guest-onboarding {
+  padding: 1rem 1.25rem;
+  margin: 1rem 0;
+  border: 1px solid #d0d7de;
+  border-radius: 6px;
+  background: #fafbfc;
+}
+
+.guest-onboarding__meta {
+  color: #555;
+  font-size: 0.88rem;
+}
+
+.guest-onboarding__actions {
+  display: flex;
+  gap: 0.75rem;
+  margin-top: 1rem;
+}

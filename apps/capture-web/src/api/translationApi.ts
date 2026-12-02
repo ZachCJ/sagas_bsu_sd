@@ -10,6 +10,8 @@
  */
 import type { RecordParent, SourceRecord } from "@sagas/contracts";
 
+import { getStoredGuestId } from "./guestApi";
+
 type Fetch = typeof fetch;
 
 /** One record in the list of records waiting for a translation. */
@@ -47,7 +49,11 @@ export interface TranslationApi {
   getPendingTranslations(language?: string): Promise<PendingTranslation[]>;
   getRecord(id: string): Promise<TranslatableRecord | null>;
   getTranslationTarget(id: string): Promise<TranslationTarget>;
-  submitTranslation(source: TranslatableRecord, text: string): Promise<void>;
+  submitTranslation(
+    source: TranslatableRecord,
+    text: string,
+    contributorId?: string,
+  ): Promise<void>;
 }
 
 /**
@@ -72,10 +78,11 @@ export function buildTranslationPayload(
   source: Pick<TranslatableRecord, "id" | "siteId">,
   text: string,
   now: Date = new Date(),
+  contributorId?: string,
 ) {
   return {
     siteId: source.siteId,
-    contributorId: PLACEHOLDER_CONTRIBUTOR,
+    contributorId: contributorId ?? getStoredGuestId() ?? PLACEHOLDER_CONTRIBUTOR,
     text: text.trim(),
     language: "en",
     submission: "submitted",
@@ -141,14 +148,16 @@ export function createTranslationClient({
         : { kind: "not-pending", record };
     },
 
-    async submitTranslation(source, text) {
+    async submitTranslation(source, text, contributorId) {
       const response = await fetchImpl(`${baseUrl}/records/submit`, {
         method: "POST",
         headers: {
           "content-type": "application/json",
           accept: "application/json",
         },
-        body: JSON.stringify(buildTranslationPayload(source, text)),
+        body: JSON.stringify(
+          buildTranslationPayload(source, text, new Date(), contributorId),
+        ),
       });
       if (!response.ok) {
         const detail = await response.text();
