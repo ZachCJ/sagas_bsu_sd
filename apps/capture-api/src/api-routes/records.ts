@@ -223,6 +223,200 @@ recordsRouter.get("/", async (req, res) => {
 });
 
 /**
+ * Search non-draft records within a geographic region.
+ * Supports bounding box (`?west=&south=&east=&north=`) or radius (`?lng=&lat=&radiusMeters=`).
+ */
+recordsRouter.get("/region", async (req, res) => {
+  const { west, south, east, north, lng, lat, radiusMeters } = req.query;
+
+  const hasBbox =
+    west !== undefined ||
+    south !== undefined ||
+    east !== undefined ||
+    north !== undefined;
+  const hasRadius =
+    lng !== undefined || lat !== undefined || radiusMeters !== undefined;
+
+  if (hasBbox) {
+    const w = Number(west);
+    const s = Number(south);
+    const e = Number(east);
+    const n = Number(north);
+    if (
+      !Number.isFinite(w) ||
+      !Number.isFinite(s) ||
+      !Number.isFinite(e) ||
+      !Number.isFinite(n) ||
+      w >= e ||
+      s >= n
+    ) {
+      res.status(400).json({
+        error:
+          "Bounding box requires finite numbers: west < east and south < north.",
+      });
+      return;
+    }
+
+    const { rows } = await pool.query<Record<string, unknown>>(
+      `${RECORD_SELECT}
+        inner join sites on (sites.id::text = records.site_id or sites.slug = records.site_id)
+       where records.submission <> 'draft'
+         and sites.location && ST_MakeEnvelope($1, $2, $3, $4, 4326)::geography
+       order by records.created_at desc`,
+      [w, s, e, n],
+    );
+    res.status(200).json(rows.map(toRecord));
+    return;
+  }
+
+  if (hasRadius) {
+    const lon = Number(lng);
+    const latitude = Number(lat);
+    const radius = Number(radiusMeters);
+    if (
+      !Number.isFinite(lon) ||
+      !Number.isFinite(latitude) ||
+      !Number.isFinite(radius) ||
+      radius <= 0
+    ) {
+      res.status(400).json({
+        error:
+          "Radius search requires finite lng, lat, and positive radiusMeters.",
+      });
+      return;
+    }
+
+    const { rows } = await pool.query<Record<string, unknown>>(
+      `${RECORD_SELECT}
+        inner join sites on (sites.id::text = records.site_id or sites.slug = records.site_id)
+       where records.submission <> 'draft'
+         and ST_DWithin(sites.location, ST_SetSRID(ST_MakePoint($1, $2), 4326)::geography, $3)
+       order by records.created_at desc`,
+      [lon, latitude, radius],
+    );
+    res.status(200).json(rows.map(toRecord));
+    return;
+  }
+
+  res.status(400).json({
+    error:
+      "Provide either bounding box (west, south, east, north) or radius (lng, lat, radiusMeters).",
+  });
+});
+
+/**
+ * Search non-draft records by contributor display name (`?displayName=...`).
+ */
+recordsRouter.get("/by-contributor", async (req, res) => {
+  const raw = req.query.displayName;
+  const displayName = typeof raw === "string" ? raw.trim() : "";
+  if (!displayName) {
+    res.status(400).json({ error: "Query parameter displayName is required." });
+    return;
+  }
+
+  const { rows } = await pool.query<Record<string, unknown>>(
+    `${RECORD_SELECT}
+      inner join guest_users on guest_users.id::text = records.contributor_id
+     where records.submission <> 'draft'
+       and guest_users.display_name ilike '%' || $1 || '%'
+     order by records.created_at desc`,
+    [displayName],
+  );
+  res.status(200).json(rows.map(toRecord));
+});
+
+/**
+ * Search non-draft records by creation or capture date.
+ * Accepts `?date=YYYY-MM-DD` or `?from=...&to=...` and optional `?field=created|captured|either`.
+ */
+recordsRouter.get("/by-date", async (req, res) => {
+  const { date, from, to, field } = req.query;
+  const targetField = typeof field === "string" ? field.trim() : "either";
+  if (
+    targetField !== "created" &&
+    targetField !== "captured" &&
+    targetField !== "either"
+  ) {
+    res
+      .status(400)
+      .json({ error: "field must be one of: created, captured, either." });
+    return;
+  }
+
+  let startIso: string;
+  let endIso: string;
+
+  if (typeof date === "string" && date.trim().length > 0) {
+    const dayMatch = /^(\d{4}-\d{2}-\d{2})$/.exec(date.trim());
+    if (!dayMatch) {
+      res.status(400).json({ error: "date must be formatted as YYYY-MM-DD." });
+      return;
+    }
+    const startMs = Date.parse(`${dayMatch[1]}T00:00:00.000Z`);
+    if (Number.isNaN(startMs)) {
+      res.status(400).json({ error: "Invalid date." });
+      return;
+    }
+    startIso = new Date(startMs).toISOString();
+    endIso = new Date(startMs + 24 * 60 * 60 * 1000).toISOString();
+  } else if (typeof from === "string" && typeof to === "string") {
+    const fromMs = Date.parse(from.trim());
+    const toMs = Date.parse(to.trim());
+    if (Number.isNaN(fromMs) || Number.isNaN(toMs) || fromMs > toMs) {
+      res
+        .status(400)
+        .json({ error: "from and to must be valid dates with from <= to." });
+      return;
+    }
+    startIso = new Date(fromMs).toISOString();
+    endIso = new Date(toMs).toISOString();
+  } else {
+    res.status(400).json({
+      error: "Provide either ?date=YYYY-MM-DD or ?from=...&to=...",
+    });
+    return;
+  }
+
+  const dateFilter =
+    targetField === "created"
+      ? "records.created_at >= $1::timestamptz and records.created_at < $2::timestamptz"
+      : targetField === "captured"
+        ? "records.captured_at >= $1::timestamptz and records.captured_at < $2::timestamptz"
+        : "((records.created_at >= $1::timestamptz and records.created_at < $2::timestamptz) or (records.captured_at >= $1::timestamptz and records.captured_at < $2::timestamptz))";
+
+  const { rows } = await pool.query<Record<string, unknown>>(
+    `${RECORD_SELECT}
+     where records.submission <> 'draft'
+       and ${dateFilter}
+     order by records.created_at desc`,
+    [startIso, endIso],
+  );
+  res.status(200).json(rows.map(toRecord));
+});
+
+/**
+ * Search non-draft records by language (`?language=en|eu|es|fr`).
+ */
+recordsRouter.get("/by-language", async (req, res) => {
+  const parsedLanguage = languageCode.safeParse(req.query.language);
+  if (!parsedLanguage.success) {
+    const allowed = languageCode.options.join(", ");
+    res.status(400).json({ error: `language must be one of: ${allowed}.` });
+    return;
+  }
+
+  const { rows } = await pool.query<Record<string, unknown>>(
+    `${RECORD_SELECT}
+     where records.submission <> 'draft'
+       and records.language = $1
+     order by records.created_at desc`,
+    [parsedLanguage.data],
+  );
+  res.status(200).json(rows.map(toRecord));
+});
+
+/**
  * One record by UUID path parameter (`GET /records/:id`).
  */
 recordsRouter.get("/:id", async (req, res) => {

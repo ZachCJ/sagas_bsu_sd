@@ -79,7 +79,6 @@ export default function Homepage() {
       )}
 
       <nav aria-label="Records">
-        <Link to="/records/new">Add a record</Link>
         <form onSubmit={handleSearch} role="search">
           <label htmlFor="home-search">Search by address</label>{" "}
           <input
@@ -97,7 +96,8 @@ export default function Homepage() {
       <section aria-labelledby="story-map-heading">
         <h2 id="story-map-heading">Where the stories come from</h2>
         <p>
-          Hover over a place to see its photos. Click it to read its stories.
+          Hover over a place to preview it, or click a pin to view its stories
+          or add a record.
         </p>
         <StoryMap />
       </section>

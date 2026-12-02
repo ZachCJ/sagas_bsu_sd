@@ -57,6 +57,8 @@ export default function StoryMap({ api = defaultApi }: StoryMapProps) {
   const markerRef = useRef<mapboxgl.Marker | null>(null);
   /** The site whose preview should be showing. Guards against slow, stale responses. */
   const activeRef = useRef<string | null>(null);
+  /** Site id pinned open by clicking a map node so the user can click popup buttons. */
+  const pinnedRef = useRef<string | null>(null);
   /** Counts requests so only the latest one updates the map. */
   const requestRef = useRef(0);
   const nodesRef = useRef<MapNode[]>([]);
@@ -130,7 +132,18 @@ export default function StoryMap({ api = defaultApi }: StoryMapProps) {
         .then((preview) => {
           if (activeRef.current !== node.siteId) return;
           const model = popupModel(preview, node.recordCount);
-          popupRef.current?.setDOMContent(buildPopupContent(model));
+          popupRef.current?.setDOMContent(
+            buildPopupContent(model, document, {
+              onViewStories: () => {
+                void navigateRef.current(sitePath(node.siteId));
+              },
+              onAddRecord: () => {
+                void navigateRef.current(
+                  `/records/new?siteId=${encodeURIComponent(node.siteId)}`,
+                );
+              },
+            }),
+          );
           if (announce) {
             const photos =
               model.images.length === 1
@@ -278,6 +291,7 @@ export default function StoryMap({ api = defaultApi }: StoryMapProps) {
     map.on("mouseenter", LAYER_ID, (event) => {
       if (isAddingPlaceRef.current) return;
       map.getCanvas().style.cursor = "pointer";
+      if (pinnedRef.current) return;
       const node = nodeFromEvent(event);
       if (node) showPreview(node);
     });
@@ -285,19 +299,32 @@ export default function StoryMap({ api = defaultApi }: StoryMapProps) {
     map.on("mouseleave", LAYER_ID, () => {
       if (isAddingPlaceRef.current) return;
       map.getCanvas().style.cursor = "";
-      hidePreview();
+      if (!pinnedRef.current) {
+        hidePreview();
+      }
     });
 
-    // Handle clicking a node circle to view its page
+    // Clicking a pin keeps its popup open with "View stories" and "Add a record" buttons
     map.on("click", LAYER_ID, (event) => {
       if (isAddingPlaceRef.current) return;
       const node = nodeFromEvent(event);
-      if (node) void navigateRef.current(sitePath(node.siteId));
+      if (!node) return;
+      pinnedRef.current = node.siteId;
+      showPreview(node);
     });
 
-    // Handle clicking the map to drop a pin when adding a place
+    // Clicking empty map space closes any pinned popup, or drops a pin in add-place mode
     map.on("click", (event) => {
-      if (!isAddingPlaceRef.current) return;
+      if (!isAddingPlaceRef.current) {
+        const hitPin =
+          map.queryRenderedFeatures(event.point, { layers: [LAYER_ID] })
+            .length > 0;
+        if (!hitPin && pinnedRef.current) {
+          pinnedRef.current = null;
+          hidePreview();
+        }
+        return;
+      }
       const coords: [number, number] = [event.lngLat.lng, event.lngLat.lat];
 
       if (!markerRef.current) {
