@@ -41,6 +41,24 @@ it. This is the most useful field in the entry.
 
 ---
 
+## 2026-12-02 — the content layer's second release is its final version
+
+**Affects:** content layer
+
+**What:** in `docs/WORKING-TOGETHER.md` and stories R1 and H1 in `apps/capture-api/BACKLOG.md`,
+the content layer's second release is required and due on Monday 7 December by midnight, with the
+course work. It's the version you turn in for your course. Your course's project handoff can count
+as H1.
+
+**Why:** your course work is due on Monday, so the version you turn in is your final one, and the
+second release is how the other layers' review of the first one gets answered.
+
+**You need to:**
+- *content layer* — open your second release by midnight on Monday 7 December, from a fresh
+  `release-2` branch, with the version you turn in.
+- *intelligence layer* — nothing.
+- *experience layer* — nothing.
+
 ## 2026-11-29 — every layer's first release is required
 
 **Affects:** content layer
