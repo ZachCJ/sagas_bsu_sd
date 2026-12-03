@@ -38,6 +38,8 @@ import express from "express";
 import { recordsRouter } from "./api-routes/records";
 import { sitesRouter } from "./api-routes/sites";
 import { mapRouter } from "./api-routes/map";
+import { usersRouter } from "./api-routes/users";
+import { startGuestCleanupJob } from "./api-routes/users-guests";
 
 const app = express();
 
@@ -50,6 +52,7 @@ app.use(express.json());
 app.use("/records", recordsRouter);
 app.use("/sites", sitesRouter);
 app.use("/map", mapRouter);
+app.use("/users", usersRouter);
 
 /**
  * Checks whether the API is up and running from the root of the API.
@@ -75,4 +78,5 @@ app.use((err: Error, _req: express.Request, res: express.Response, _next: expres
 const port = Number(process.env.PORT ?? 3001);
 app.listen(port, () => {
   console.log(`capture-api listening on http://localhost:${port}`);
+  startGuestCleanupJob();
 });

@@ -9,6 +9,7 @@ import "mapbox-gl/dist/mapbox-gl.css";
 import "./app/globals.css";
 
 import App from "./app/App";
+import { GuestAuthProvider } from "./app/GuestAuthContext";
 
 const rootElement = document.getElementById("root");
 
@@ -21,7 +22,9 @@ createRoot(rootElement).render(
   // <StrictMode>    <RouterProvider router={router} />
   <StrictMode>
     <BrowserRouter>
-      <App />
+      <GuestAuthProvider>
+        <App />
+      </GuestAuthProvider>
     </BrowserRouter>
   </StrictMode>,
 );
