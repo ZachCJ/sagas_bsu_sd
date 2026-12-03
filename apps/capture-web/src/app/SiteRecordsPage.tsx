@@ -75,6 +75,11 @@ export default function SiteRecordsPage({
             {state.site.address ? `${state.site.address} · ` : ""}
             {recordCountLabel(state.site.records.length)}
           </p>
+          <p>
+            <Link to={`/records/new?siteId=${encodeURIComponent(state.site.siteId)}`}>
+              + Add a written record to this place
+            </Link>
+          </p>
 
           {state.site.records.length === 0 ? (
             <p>No stories have been shared about this place yet.</p>

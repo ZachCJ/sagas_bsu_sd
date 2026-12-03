@@ -60,13 +60,14 @@ function writeRecords(records: MockRecord[]): void {
 export function createRecord(input: {
   name: string;
   address?: string;
+  contributorId?: string;
 }): MockRecord {
   const address = input.address?.trim();
   const record: MockRecord = {
     id: newId(),
     name: input.name.trim(),
     ...(address ? { address } : {}),
-    contributorId: getGuestId(),
+    contributorId: input.contributorId ?? getGuestId(),
     createdAt: new Date().toISOString(),
   };
   writeRecords([...readRecords(), record]);
