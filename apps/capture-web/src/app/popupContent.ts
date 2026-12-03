@@ -21,6 +21,11 @@ export interface PopupModel {
   hint: string;
 }
 
+export interface PopupActions {
+  onViewStories?: () => void;
+  onAddRecord?: () => void;
+}
+
 /**
  * Decides what the hover popup should show for one place. Takes preview data and returns
  * plain description of the popups contents. Doesnt draw anything.
@@ -40,7 +45,7 @@ export function popupModel(
       recordCount === undefined ? undefined : recordCountLabel(recordCount),
     images,
     emptyMessage: images.length === 0 ? "No photos here yet." : undefined,
-    hint: "Click to see the stories from this place.",
+    hint: "Click pin to keep open, view stories, or add a record.",
   };
 }
 
@@ -92,6 +97,7 @@ function line(
 export function buildPopupContent(
   model: PopupModel,
   doc: Document = document,
+  actions?: PopupActions,
 ): HTMLElement {
   const root = container(doc, model.title);
   if (model.subtitle)
@@ -115,6 +121,29 @@ export function buildPopupContent(
   }
 
   root.append(line(doc, "story-popup__hint", model.hint));
+
+  if (actions && (actions.onViewStories ?? actions.onAddRecord)) {
+    const actionRow = doc.createElement("div");
+    actionRow.className = "story-popup__actions";
+    if (actions.onViewStories) {
+      const viewBtn = doc.createElement("button");
+      viewBtn.type = "button";
+      viewBtn.className = "story-popup__button story-popup__button--secondary";
+      viewBtn.textContent = "View stories";
+      viewBtn.addEventListener("click", actions.onViewStories);
+      actionRow.append(viewBtn);
+    }
+    if (actions.onAddRecord) {
+      const addBtn = doc.createElement("button");
+      addBtn.type = "button";
+      addBtn.className = "story-popup__button";
+      addBtn.textContent = "Add a record";
+      addBtn.addEventListener("click", actions.onAddRecord);
+      actionRow.append(addBtn);
+    }
+    root.append(actionRow);
+  }
+
   return root;
 }
 

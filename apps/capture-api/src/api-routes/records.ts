@@ -98,8 +98,84 @@ recordsRouter.get("/pending-translation", async (req, res) => {
 });
 
 /**
- * One record, by `?id=`. Ids are UUIDs (012_uuid_ids.sql), so a missing id or
- * one that isn't a UUID can't name a record and answers 404.
+ * Record counts grouped by site_id (excluding drafts).
+ * Optional `?siteIds=id1,id2,...` limits the response to specific sites.
+ */
+recordsRouter.get("/counts", async (req, res) => {
+  const { siteIds } = req.query;
+
+  if (typeof siteIds === "string") {
+    const ids = siteIds
+      .split(",")
+      .map((s) => s.trim())
+      .filter((s) => s.length > 0);
+    if (ids.length === 0) {
+      res.status(200).json({});
+      return;
+    }
+
+    const { rows } = await pool.query<{ site_id: string; count: number }>(
+      `select site_id, count(*)::int as count
+         from records
+        where submission <> 'draft'
+          and site_id = any($1::text[])
+        group by site_id`,
+      [ids],
+    );
+    const counts: Record<string, number> = {};
+    for (const row of rows) {
+      counts[row.site_id] = row.count;
+    }
+    res.status(200).json(counts);
+    return;
+  }
+
+  const { rows } = await pool.query<{ site_id: string; count: number }>(
+    `select site_id, count(*)::int as count
+       from records
+      where submission <> 'draft'
+      group by site_id`,
+  );
+  const counts: Record<string, number> = {};
+  for (const row of rows) {
+    counts[row.site_id] = row.count;
+  }
+  res.status(200).json(counts);
+});
+
+const RECORD_SELECT = `select records.id,
+            records.site_id,
+            records.contributor_id,
+            records.note,
+            coalesce(records."text", written_records.file_data) as "text",
+            records.language,
+            records.captured_at,
+            records.submission,
+            records.choices,
+            records.terms_version,
+            records.link,
+            records.parent,
+            records.collection_id,
+            records.created_at
+       from records
+       left join written_records on written_records.record_id = records.id`;
+
+/**
+ * Looks up a single source record by UUID.
+ */
+async function fetchRecordById(id: string) {
+  const { rows } = await pool.query<Record<string, unknown>>(
+    `${RECORD_SELECT}
+      where records.id = $1`, //Note to self (Westley): I probably need to change this '$1'. It's most likely a placeholder
+    [id],
+  );
+  return rows[0] ? toRecord(rows[0]) : null;
+}
+
+/**
+ * One record, by `?id=`, or all non-draft records for a site by `?siteId=`.
+ * Ids are UUIDs (012_uuid_ids.sql), so a missing id or one that isn't a UUID
+ * can't name a record and answers 404.
  *
  * The new "choices" variable must be in the format:
  *  "choices": {
@@ -118,40 +194,245 @@ recordsRouter.get("/pending-translation", async (req, res) => {
  * Where '#' is a digit in a json
  */
 recordsRouter.get("/", async (req, res) => {
-  const { id } = req.query;
+  const { id, siteId } = req.query;
+
+  if (typeof siteId === "string" && siteId.trim().length > 0) {
+    const { rows } = await pool.query<Record<string, unknown>>(
+      `${RECORD_SELECT}
+      where records.site_id = $1
+        and records.submission <> 'draft'
+      order by records.created_at desc`,
+      [siteId.trim()],
+    );
+    res.status(200).json(rows.map(toRecord));
+    return;
+  }
 
   if (typeof id !== "string" || !UUID_PATTERN.test(id)) {
     res.status(404).json({ error: "Record not found." });
     return;
   }
 
-  const { rows } = await pool.query<Record<string, unknown>>(
-    `select records.id,
-            records.site_id,
-            records.contributor_id,
-            records.note,
-            coalesce(records."text", written_records.file_data) as "text",
-            records.language,
-            records.captured_at,
-            records.submission,
-            records.choices,
-            records.terms_version,
-            records.link,
-            records.parent,
-            records.collection_id,
-            records.created_at
-       from records
-       left join written_records on written_records.record_id = records.id
-      where records.id = $1`, //Note to self (Westley): I probably need to change this '$1'. It's most likely a placeholder
-      [id],
-  );
-
-  if (rows.length === 0) {
+  const found = await fetchRecordById(id);
+  if (!found) {
     res.status(404).json({ error: "Record not found." });
     return;
   }
 
-  res.status(200).json(rows[0] ? toRecord(rows[0]) : null);
+  res.status(200).json(found);
+});
+
+/**
+ * Search non-draft records within a geographic region.
+ * Supports bounding box (`?west=&south=&east=&north=`) or radius (`?lng=&lat=&radiusMeters=`).
+ */
+recordsRouter.get("/region", async (req, res) => {
+  const { west, south, east, north, lng, lat, radiusMeters } = req.query;
+
+  const hasBbox =
+    west !== undefined ||
+    south !== undefined ||
+    east !== undefined ||
+    north !== undefined;
+  const hasRadius =
+    lng !== undefined || lat !== undefined || radiusMeters !== undefined;
+
+  if (hasBbox) {
+    const w = Number(west);
+    const s = Number(south);
+    const e = Number(east);
+    const n = Number(north);
+    if (
+      !Number.isFinite(w) ||
+      !Number.isFinite(s) ||
+      !Number.isFinite(e) ||
+      !Number.isFinite(n) ||
+      w >= e ||
+      s >= n
+    ) {
+      res.status(400).json({
+        error:
+          "Bounding box requires finite numbers: west < east and south < north.",
+      });
+      return;
+    }
+
+    const { rows } = await pool.query<Record<string, unknown>>(
+      `${RECORD_SELECT}
+        inner join sites on (sites.id::text = records.site_id or sites.slug = records.site_id)
+       where records.submission <> 'draft'
+         and sites.location && ST_MakeEnvelope($1, $2, $3, $4, 4326)::geography
+       order by records.created_at desc`,
+      [w, s, e, n],
+    );
+    res.status(200).json(rows.map(toRecord));
+    return;
+  }
+
+  if (hasRadius) {
+    const lon = Number(lng);
+    const latitude = Number(lat);
+    const radius = Number(radiusMeters);
+    if (
+      !Number.isFinite(lon) ||
+      !Number.isFinite(latitude) ||
+      !Number.isFinite(radius) ||
+      radius <= 0
+    ) {
+      res.status(400).json({
+        error:
+          "Radius search requires finite lng, lat, and positive radiusMeters.",
+      });
+      return;
+    }
+
+    const { rows } = await pool.query<Record<string, unknown>>(
+      `${RECORD_SELECT}
+        inner join sites on (sites.id::text = records.site_id or sites.slug = records.site_id)
+       where records.submission <> 'draft'
+         and ST_DWithin(sites.location, ST_SetSRID(ST_MakePoint($1, $2), 4326)::geography, $3)
+       order by records.created_at desc`,
+      [lon, latitude, radius],
+    );
+    res.status(200).json(rows.map(toRecord));
+    return;
+  }
+
+  res.status(400).json({
+    error:
+      "Provide either bounding box (west, south, east, north) or radius (lng, lat, radiusMeters).",
+  });
+});
+
+/**
+ * Search non-draft records by contributor display name (`?displayName=...`).
+ */
+recordsRouter.get("/by-contributor", async (req, res) => {
+  const raw = req.query.displayName;
+  const displayName = typeof raw === "string" ? raw.trim() : "";
+  if (!displayName) {
+    res.status(400).json({ error: "Query parameter displayName is required." });
+    return;
+  }
+
+  const { rows } = await pool.query<Record<string, unknown>>(
+    `${RECORD_SELECT}
+      inner join guest_users on guest_users.id::text = records.contributor_id
+     where records.submission <> 'draft'
+       and guest_users.display_name ilike '%' || $1 || '%'
+     order by records.created_at desc`,
+    [displayName],
+  );
+  res.status(200).json(rows.map(toRecord));
+});
+
+/**
+ * Search non-draft records by creation or capture date.
+ * Accepts `?date=YYYY-MM-DD` or `?from=...&to=...` and optional `?field=created|captured|either`.
+ */
+recordsRouter.get("/by-date", async (req, res) => {
+  const { date, from, to, field } = req.query;
+  const targetField = typeof field === "string" ? field.trim() : "either";
+  if (
+    targetField !== "created" &&
+    targetField !== "captured" &&
+    targetField !== "either"
+  ) {
+    res
+      .status(400)
+      .json({ error: "field must be one of: created, captured, either." });
+    return;
+  }
+
+  let startIso: string;
+  let endIso: string;
+
+  if (typeof date === "string" && date.trim().length > 0) {
+    const dayMatch = /^(\d{4}-\d{2}-\d{2})$/.exec(date.trim());
+    if (!dayMatch) {
+      res.status(400).json({ error: "date must be formatted as YYYY-MM-DD." });
+      return;
+    }
+    const startMs = Date.parse(`${dayMatch[1]}T00:00:00.000Z`);
+    if (Number.isNaN(startMs)) {
+      res.status(400).json({ error: "Invalid date." });
+      return;
+    }
+    startIso = new Date(startMs).toISOString();
+    endIso = new Date(startMs + 24 * 60 * 60 * 1000).toISOString();
+  } else if (typeof from === "string" && typeof to === "string") {
+    const fromMs = Date.parse(from.trim());
+    const toMs = Date.parse(to.trim());
+    if (Number.isNaN(fromMs) || Number.isNaN(toMs) || fromMs > toMs) {
+      res
+        .status(400)
+        .json({ error: "from and to must be valid dates with from <= to." });
+      return;
+    }
+    startIso = new Date(fromMs).toISOString();
+    endIso = new Date(toMs).toISOString();
+  } else {
+    res.status(400).json({
+      error: "Provide either ?date=YYYY-MM-DD or ?from=...&to=...",
+    });
+    return;
+  }
+
+  const dateFilter =
+    targetField === "created"
+      ? "records.created_at >= $1::timestamptz and records.created_at < $2::timestamptz"
+      : targetField === "captured"
+        ? "records.captured_at >= $1::timestamptz and records.captured_at < $2::timestamptz"
+        : "((records.created_at >= $1::timestamptz and records.created_at < $2::timestamptz) or (records.captured_at >= $1::timestamptz and records.captured_at < $2::timestamptz))";
+
+  const { rows } = await pool.query<Record<string, unknown>>(
+    `${RECORD_SELECT}
+     where records.submission <> 'draft'
+       and ${dateFilter}
+     order by records.created_at desc`,
+    [startIso, endIso],
+  );
+  res.status(200).json(rows.map(toRecord));
+});
+
+/**
+ * Search non-draft records by language (`?language=en|eu|es|fr`).
+ */
+recordsRouter.get("/by-language", async (req, res) => {
+  const parsedLanguage = languageCode.safeParse(req.query.language);
+  if (!parsedLanguage.success) {
+    const allowed = languageCode.options.join(", ");
+    res.status(400).json({ error: `language must be one of: ${allowed}.` });
+    return;
+  }
+
+  const { rows } = await pool.query<Record<string, unknown>>(
+    `${RECORD_SELECT}
+     where records.submission <> 'draft'
+       and records.language = $1
+     order by records.created_at desc`,
+    [parsedLanguage.data],
+  );
+  res.status(200).json(rows.map(toRecord));
+});
+
+/**
+ * One record by UUID path parameter (`GET /records/:id`).
+ */
+recordsRouter.get("/:id", async (req, res) => {
+  const { id } = req.params;
+  if (typeof id !== "string" || !UUID_PATTERN.test(id)) {
+    res.status(404).json({ error: "Record not found." });
+    return;
+  }
+
+  const found = await fetchRecordById(id);
+  if (!found) {
+    res.status(404).json({ error: "Record not found." });
+    return;
+  }
+
+  res.status(200).json(found);
 });
 
 ////////////////////////////

@@ -5,6 +5,7 @@ import { Link, useLocation, useNavigate, useParams } from "react-router";
 import type { TranslatableRecord, TranslationApi } from "../api/translationApi";
 import { translationApi as defaultApi } from "../api/translationApi";
 import { formatDate } from "./format";
+import { useOptionalGuestAuth } from "./GuestAuthContext";
 import { languageLabel } from "./translationFormat";
 
 type State =
@@ -43,6 +44,7 @@ export default function TranslationPage({
   const location = useLocation();
   const navigate = useNavigate();
   const returnPath = returnPathFrom(location.state);
+  const auth = useOptionalGuestAuth();
 
   const [state, setState] = useState<State>({ kind: "loading" });
   const [text, setText] = useState("");
@@ -83,7 +85,7 @@ export default function TranslationPage({
     setSubmitting(true);
     setMessage("");
     try {
-      await api.submitTranslation(state.record, translation);
+      await api.submitTranslation(state.record, translation, auth?.guest?.id);
       void navigate(returnPath);
     } catch (error) {
       setMessage(

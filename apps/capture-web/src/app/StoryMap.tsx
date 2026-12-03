@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import mapboxgl from "mapbox-gl";
-import { useNavigate } from "react-router";
+import { Link, useNavigate } from "react-router";
 
 import type { Bounds, MapApi, MapNode } from "../api/types";
 import { debounce, nodesToGeoJSON } from "../api/geo";
-import { mapApi as defaultApi, usingMockData } from "../api/mapApi";
+import { mapApi as defaultApi } from "../api/mapApi";
 import { createPreviewCache } from "../api/previewCache";
+import type { SiteWithBundled } from "../api/siteApi";
+import AddPlaceModal from "./AddPlaceModal";
 import { sitePath } from "./format";
 import NodeList from "./NodeList";
 import {
@@ -52,8 +54,11 @@ export default function StoryMap({ api = defaultApi }: StoryMapProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<mapboxgl.Map | null>(null);
   const popupRef = useRef<mapboxgl.Popup | null>(null);
+  const markerRef = useRef<mapboxgl.Marker | null>(null);
   /** The site whose preview should be showing. Guards against slow, stale responses. */
   const activeRef = useRef<string | null>(null);
+  /** Site id pinned open by clicking a map node so the user can click popup buttons. */
+  const pinnedRef = useRef<string | null>(null);
   /** Counts requests so only the latest one updates the map. */
   const requestRef = useRef(0);
   const nodesRef = useRef<MapNode[]>([]);
@@ -64,6 +69,15 @@ export default function StoryMap({ api = defaultApi }: StoryMapProps) {
   const [announcement, setAnnouncement] = useState("");
   /** True when Mapbox could not start, usually because the browser has WebGL turned off. */
   const [mapFailed, setMapFailed] = useState(false);
+
+  // Pin-drop site creation state
+  const [isAddingPlace, setIsAddingPlace] = useState(false);
+  const isAddingPlaceRef = useRef(false);
+  isAddingPlaceRef.current = isAddingPlace;
+
+  const [droppedPin, setDroppedPin] = useState<[number, number] | null>(null);
+  const [nearbyNode, setNearbyNode] = useState<MapNode | null>(null);
+  const [notification, setNotification] = useState<{ message: string; siteId?: string } | null>(null);
 
   const navigate = useNavigate();
   const navigateRef = useRef(navigate);
@@ -100,6 +114,7 @@ export default function StoryMap({ api = defaultApi }: StoryMapProps) {
   /** Show the popup for a node, loading its images if they are not cached. */
   const showPreview = useCallback(
     (node: MapNode, { announce = false } = {}) => {
+      if (isAddingPlaceRef.current) return;
       activeRef.current = node.siteId;
       setActiveSiteId(node.siteId);
 
@@ -117,7 +132,18 @@ export default function StoryMap({ api = defaultApi }: StoryMapProps) {
         .then((preview) => {
           if (activeRef.current !== node.siteId) return;
           const model = popupModel(preview, node.recordCount);
-          popupRef.current?.setDOMContent(buildPopupContent(model));
+          popupRef.current?.setDOMContent(
+            buildPopupContent(model, document, {
+              onViewStories: () => {
+                void navigateRef.current(sitePath(node.siteId));
+              },
+              onAddRecord: () => {
+                void navigateRef.current(
+                  `/records/new?siteId=${encodeURIComponent(node.siteId)}`,
+                );
+              },
+            }),
+          );
           if (announce) {
             const photos =
               model.images.length === 1
@@ -131,8 +157,6 @@ export default function StoryMap({ api = defaultApi }: StoryMapProps) {
         .catch(() => {
           if (activeRef.current !== node.siteId) return;
           popupRef.current?.setDOMContent(buildPopupError(node.name));
-          if (announce)
-            setAnnouncement(`${node.name}: photos could not be loaded.`);
         });
     },
     [previews],
@@ -144,12 +168,43 @@ export default function StoryMap({ api = defaultApi }: StoryMapProps) {
     popupRef.current?.remove();
   }, []);
 
-  // Set up the map once. Without a token there is no map, but the list still works.
-  useEffect(() => {
-    if (!token || !containerRef.current) {
-      void loadNodes(FALLBACK_BOUNDS);
-      return;
+  const clearMarker = useCallback(() => {
+    markerRef.current?.remove();
+    markerRef.current = null;
+    setDroppedPin(null);
+    setNearbyNode(null);
+  }, []);
+
+  const handlePlaceCreated = (site: SiteWithBundled) => {
+    clearMarker();
+    setIsAddingPlace(false);
+    setNotification({
+      message: site.bundled
+        ? `Location bundled into existing place "${site.name}".`
+        : `Place "${site.name}" created successfully!`,
+      siteId: site.id,
+    });
+
+    const map = mapRef.current;
+    if (map) {
+      const b = map.getBounds();
+      void loadNodes({
+        west: b.getWest(),
+        south: b.getSouth(),
+        east: b.getEast(),
+        north: b.getNorth(),
+      });
     }
+  };
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    map.getCanvas().style.cursor = isAddingPlace ? "crosshair" : "";
+  }, [isAddingPlace]);
+
+  useEffect(() => {
+    if (!containerRef.current || !token) return;
 
     mapboxgl.accessToken = token;
     let map: mapboxgl.Map;
@@ -215,6 +270,8 @@ export default function StoryMap({ api = defaultApi }: StoryMapProps) {
             "interpolate",
             ["linear"],
             ["get", "recordCount"],
+            0,
+            7,
             1,
             9,
             10,
@@ -232,25 +289,77 @@ export default function StoryMap({ api = defaultApi }: StoryMapProps) {
     map.on("moveend", reload);
 
     map.on("mouseenter", LAYER_ID, (event) => {
+      if (isAddingPlaceRef.current) return;
       map.getCanvas().style.cursor = "pointer";
+      if (pinnedRef.current) return;
       const node = nodeFromEvent(event);
       if (node) showPreview(node);
     });
 
     map.on("mouseleave", LAYER_ID, () => {
+      if (isAddingPlaceRef.current) return;
       map.getCanvas().style.cursor = "";
-      hidePreview();
+      if (!pinnedRef.current) {
+        hidePreview();
+      }
     });
 
+    // Clicking a pin keeps its popup open with "View stories" and "Add a record" buttons
     map.on("click", LAYER_ID, (event) => {
+      if (isAddingPlaceRef.current) return;
       const node = nodeFromEvent(event);
-      if (node) void navigateRef.current(sitePath(node.siteId));
+      if (!node) return;
+      pinnedRef.current = node.siteId;
+      showPreview(node);
+    });
+
+    // Clicking empty map space closes any pinned popup, or drops a pin in add-place mode
+    map.on("click", (event) => {
+      if (!isAddingPlaceRef.current) {
+        const hitPin =
+          map.queryRenderedFeatures(event.point, { layers: [LAYER_ID] })
+            .length > 0;
+        if (!hitPin && pinnedRef.current) {
+          pinnedRef.current = null;
+          hidePreview();
+        }
+        return;
+      }
+      const coords: [number, number] = [event.lngLat.lng, event.lngLat.lat];
+
+      if (!markerRef.current) {
+        const marker = new mapboxgl.Marker({ draggable: true, color: "#2563eb" })
+          .setLngLat(coords)
+          .addTo(map);
+
+        marker.on("dragend", () => {
+          const lngLat = marker.getLngLat();
+          const draggedCoords: [number, number] = [lngLat.lng, lngLat.lat];
+          setDroppedPin(draggedCoords);
+          const nearby = nodesRef.current.find(
+            (n) => Math.hypot(n.coordinates[0] - draggedCoords[0], n.coordinates[1] - draggedCoords[1]) < 0.0003,
+          );
+          setNearbyNode(nearby ?? null);
+        });
+
+        markerRef.current = marker;
+      } else {
+        markerRef.current.setLngLat(coords);
+      }
+
+      setDroppedPin(coords);
+      const nearby = nodesRef.current.find(
+        (n) => Math.hypot(n.coordinates[0] - coords[0], n.coordinates[1] - coords[1]) < 0.0003,
+      );
+      setNearbyNode(nearby ?? null);
     });
 
     return () => {
       reload.cancel();
       popupRef.current?.remove();
       popupRef.current = null;
+      markerRef.current?.remove();
+      markerRef.current = null;
       mapRef.current = null;
       map.remove();
     };
@@ -265,6 +374,79 @@ export default function StoryMap({ api = defaultApi }: StoryMapProps) {
 
   return (
     <div className="story-map">
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.75rem" }}>
+        <p className="story-map__status" role="status" aria-live="polite" style={{ margin: 0 }}>
+          {statusMessage}
+        </p>
+
+        <button
+          type="button"
+          onClick={() => {
+            if (isAddingPlace) {
+              clearMarker();
+              setIsAddingPlace(false);
+            } else {
+              setNotification(null);
+              setIsAddingPlace(true);
+            }
+          }}
+          style={{
+            padding: "0.4rem 0.85rem",
+            backgroundColor: isAddingPlace ? "#dc2626" : "#2563eb",
+            color: "#ffffff",
+            border: "none",
+            borderRadius: "4px",
+            fontWeight: 600,
+            cursor: "pointer",
+          }}
+        >
+          {isAddingPlace ? "Cancel Pin Drop" : "+ Add a Place"}
+        </button>
+      </div>
+
+      {isAddingPlace && (
+        <div
+          style={{
+            backgroundColor: "#eff6ff",
+            border: "1px solid #bfdbfe",
+            color: "#1e40af",
+            padding: "0.5rem 0.75rem",
+            borderRadius: "4px",
+            marginBottom: "0.75rem",
+            fontSize: "0.875rem",
+          }}
+        >
+          📍 Click anywhere on the map to drop a pin for the new place. You can drag the marker to adjust.
+        </div>
+      )}
+
+      {notification && (
+        <div
+          style={{
+            backgroundColor: "#f0fdf4",
+            border: "1px solid #bbf7d0",
+            color: "#166534",
+            padding: "0.6rem 0.85rem",
+            borderRadius: "4px",
+            marginBottom: "0.75rem",
+            fontSize: "0.9rem",
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+          }}
+        >
+          <span>{notification.message}</span>
+          {notification.siteId && (
+            <Link
+              to={sitePath(notification.siteId)}
+              style={{ fontWeight: 600, color: "#15803d", textDecoration: "underline", marginLeft: "1rem" }}
+            >
+              View Place →
+            </Link>
+          )}
+        </div>
+      )}
+
       {!token ? (
         <p>
           Map unavailable: Mapbox token is missing. The places are listed below.
@@ -283,11 +465,16 @@ export default function StoryMap({ api = defaultApi }: StoryMapProps) {
         />
       )}
 
+      {droppedPin && (
+        <AddPlaceModal
+          coordinates={droppedPin}
+          nearbyNode={nearbyNode}
+          onClose={clearMarker}
+          onCreated={handlePlaceCreated}
+        />
+      )}
+
       <div className="story-map__side">
-        <p className="story-map__status" role="status" aria-live="polite">
-          {statusMessage}
-          {usingMockData ? " (Sample data.)" : ""}
-        </p>
         <NodeList
           nodes={nodes}
           activeSiteId={activeSiteId}
