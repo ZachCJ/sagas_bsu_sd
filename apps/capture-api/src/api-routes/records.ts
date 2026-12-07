@@ -534,6 +534,55 @@ recordsRouter.post('/submit', async (req, res) => {
 //  HTTP DELETE Requests  //
 ////////////////////////////
 
+/**
+ * Deletes a record by its UUID.
+ *
+ * The type-specific rows (written, image, audio, video) go with it, because
+ * their foreign keys are `on delete cascade`.
+ *
+ * Translations point at their source through the `parent` JSON column, which
+ * has no foreign key, so the database would not notice them. Deleting a record
+ * that still has translations would leave those pointing at nothing, so that is
+ * refused with 409. Delete the translations first.
+ *
+ * 204 deleted, 400 not a UUID, 404 no such record, 409 has translations.
+ *
+ * TODO: delete request finished
+ */
+recordsRouter.delete("/:id", async (req, res) => {
+  const { id } = req.params;
+
+  if (!UUID_PATTERN.test(id)) {
+    res.status(400).json({ error: "A UUID record id is required." });
+    return;
+  }
+
+  const translations = await pool.query(
+    `select 1
+       from records
+      where parent->>'role' = 'translation'
+        and parent->>'recordId' = $1
+      limit 1`,
+    [id.toLowerCase()],
+  );
+
+  if (translations.rows.length > 0) {
+    res.status(409).json({ error: "This record has translations. Delete them first." });
+    return;
+  }
+
+  const { rows } = await pool.query(
+    "delete from records where id = $1 returning id",
+    [id],
+  );
+
+  if (rows.length === 0) {
+    res.status(404).json({ error: "Record not found." });
+    return;
+  }
+
+  res.status(204).end();
+});
 
 ////////////////////////////
 //  Helper Functions      //
