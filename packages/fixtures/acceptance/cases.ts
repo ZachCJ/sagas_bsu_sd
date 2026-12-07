@@ -196,7 +196,7 @@ export const ACCEPTANCE_CRITERIA: AcceptanceCriterion[] = [
     site: 'freight-depot',
     stateId: 't1',
     subject: 'cl-fd-ines',
-    situation: 'A claim from 0:18 to 1:10 of a thirty-minute recording.',
+    situation: 'A claim from 0:18 to 1:10 of an 80-second recording.',
     requirement: 'Take a reader to that stretch, not the start of the recording.',
     severity: 'should',
   },
