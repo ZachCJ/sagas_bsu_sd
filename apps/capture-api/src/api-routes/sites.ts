@@ -1,6 +1,6 @@
 import express from "express";
 import type { Site } from "@sagas/contracts";
-import { site } from "@sagas/contracts";
+import { site, siteType } from "@sagas/contracts";
 import { pool } from "../db";
 
 const sitesRouter = express.Router();
@@ -28,6 +28,9 @@ function toSite(row: Record<string, unknown>): Site {
     address: (row.address as string | null) ?? "",
     city: (row.city as string | null) ?? "Boise",
     coordinatePrecision: (row.coordinate_precision ?? "approximate") as "approximate" | "surveyed",
+    // Optional in the contract: a place saved before types existed has none, and readers treat
+    // that as "other".
+    ...(siteType.safeParse(row.type).success && { type: siteType.parse(row.type) }),
   };
 }
 
@@ -83,7 +86,7 @@ sitesRouter.get("/", async (req, res) => {
       `select id, slug, name, aka,
               ST_X(location::geometry) as lng,
               ST_Y(location::geometry) as lat,
-              address, city, coordinate_precision, created_at, updated_at
+              address, city, coordinate_precision, type, created_at, updated_at
          from sites
         where name ilike '%' || $1 || '%'
            or exists (select 1 from unnest(aka) a where a ilike '%' || $1 || '%')
@@ -98,7 +101,7 @@ sitesRouter.get("/", async (req, res) => {
     `select id, slug, name, aka,
             ST_X(location::geometry) as lng,
             ST_Y(location::geometry) as lat,
-            address, city, coordinate_precision, created_at, updated_at
+            address, city, coordinate_precision, type, created_at, updated_at
        from sites
       order by name asc`,
   );
@@ -120,13 +123,13 @@ sitesRouter.get("/:idOrSlug", async (req, res) => {
     ? `select id, slug, name, aka,
               ST_X(location::geometry) as lng,
               ST_Y(location::geometry) as lat,
-              address, city, coordinate_precision, created_at, updated_at
+              address, city, coordinate_precision, type, created_at, updated_at
          from sites
         where id = $1::uuid`
     : `select id, slug, name, aka,
               ST_X(location::geometry) as lng,
               ST_Y(location::geometry) as lat,
-              address, city, coordinate_precision, created_at, updated_at
+              address, city, coordinate_precision, type, created_at, updated_at
          from sites
         where slug = $1`;
 
@@ -212,7 +215,7 @@ sitesRouter.post("/", async (req, res) => {
     return;
   }
 
-  const { name, aka, coordinates, address, city, coordinatePrecision } = parsed.data;
+  const { name, aka, coordinates, address, city, coordinatePrecision, type } = parsed.data;
   const [lng, lat] = coordinates;
 
   // 1. Deduplication check using PostGIS geography ST_DWithin (5 meters) and normalized address
@@ -220,7 +223,7 @@ sitesRouter.post("/", async (req, res) => {
     `select id, slug, name, aka,
             ST_X(location::geometry) as lng,
             ST_Y(location::geometry) as lat,
-            address, city, coordinate_precision, created_at, updated_at
+            address, city, coordinate_precision, type, created_at, updated_at
        from sites
       where (
               length(trim($1)) > 0
@@ -271,14 +274,14 @@ sitesRouter.post("/", async (req, res) => {
 
   const { rows } = await pool.query<Record<string, unknown>>(
     `insert into sites
-       (slug, name, aka, location, address, city, coordinate_precision)
+       (slug, name, aka, location, address, city, coordinate_precision, type)
      values
-       ($1, $2, $3, ST_SetSRID(ST_MakePoint($4, $5), 4326)::geography, $6, $7, $8)
+       ($1, $2, $3, ST_SetSRID(ST_MakePoint($4, $5), 4326)::geography, $6, $7, $8, $9)
      returning id, slug, name, aka,
                ST_X(location::geometry) as lng,
                ST_Y(location::geometry) as lat,
-               address, city, coordinate_precision, created_at, updated_at`,
-    [slug, name, aka, lng, lat, address, city, coordinatePrecision],
+               address, city, coordinate_precision, type, created_at, updated_at`,
+    [slug, name, aka, lng, lat, address, city, coordinatePrecision, type ?? null],
   );
 
   const created = rows[0];
@@ -312,7 +315,7 @@ const handleUpdate = async (req: express.Request, res: express.Response) => {
     `select id, slug, name, aka,
             ST_X(location::geometry) as lng,
             ST_Y(location::geometry) as lat,
-            address, city, coordinate_precision
+            address, city, coordinate_precision, type
        from sites
       where id = $1::uuid`,
     [id],
@@ -332,6 +335,7 @@ const handleUpdate = async (req: express.Request, res: express.Response) => {
   const newCity = data.city ?? String(current.city);
   const newPrecision = data.coordinatePrecision ?? String(current.coordinate_precision);
   const newCoordinates = data.coordinates ?? [Number(current.lng), Number(current.lat)];
+  const newType = data.type ?? (current.type as string | null) ?? null;
 
   // Update slug if name changed
   let newSlug = String(current.slug);
@@ -348,12 +352,13 @@ const handleUpdate = async (req: express.Request, res: express.Response) => {
             address = $6,
             city = $7,
             coordinate_precision = $8,
+            type = $9,
             updated_at = now()
-      where id = $9::uuid
+      where id = $10::uuid
       returning id, slug, name, aka,
                 ST_X(location::geometry) as lng,
                 ST_Y(location::geometry) as lat,
-                address, city, coordinate_precision, created_at, updated_at`,
+                address, city, coordinate_precision, type, created_at, updated_at`,
     [
       newName,
       newSlug,
@@ -363,6 +368,7 @@ const handleUpdate = async (req: express.Request, res: express.Response) => {
       newAddress,
       newCity,
       newPrecision,
+      newType,
       id,
     ],
   );
