@@ -1,27 +1,31 @@
 import express from "express";
 
-const recordsRouter = express.Router();
+// Part of Browser Audio Record #9.
+import type { MediaRef } from "@sagas/contracts";
 import { languageCode, newSourceRecord } from "@sagas/contracts";
-import { pool } from "../db";
 
-//Subroutes of Records API
-import { recordsVideoRouter } from "./records-video";
+import { pool } from "../db";
 import { recordsAudioRouter } from "./records-audio";
 import { recordsPhotoRouter } from "./records-photo";
+//Subroutes of Records API
+import { recordsVideoRouter } from "./records-video";
+
+const recordsRouter = express.Router();
 
 /**
  * All API routes for this file are prefixed with "/records".
- *   The API calls that associate with record systems should be defined here. This 
+ *   The API calls that associate with record systems should be defined here. This
  *   file will very interconnected with the rest of the API, so keep the code clean and orgainized.
  */
 
-// Subroutes 
+// Subroutes
 recordsRouter.use("/video", recordsVideoRouter);
 recordsRouter.use("/audio", recordsAudioRouter);
 recordsRouter.use("/photo", recordsPhotoRouter);
 
 /** Record ids are UUIDs (012_uuid_ids.sql). Anything else cannot name a record. */
-const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const UUID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
  * What counts as "has content to translate". Written records only for now:
@@ -60,7 +64,9 @@ recordsRouter.get("/pending-translation", async (req, res) => {
   if (language !== undefined) {
     const parsedLanguage = languageCode.safeParse(language);
     if (!parsedLanguage.success || parsedLanguage.data === "en") {
-      const allowed = languageCode.options.filter((code) => code !== "en").join(", ");
+      const allowed = languageCode.options
+        .filter((code) => code !== "en")
+        .join(", ");
       res.status(400).json({ error: `language must be one of: ${allowed}.` });
       return;
     }
@@ -169,7 +175,8 @@ async function fetchRecordById(id: string) {
       where records.id = $1`, //Note to self (Westley): I probably need to change this '$1'. It's most likely a placeholder
     [id],
   );
-  return rows[0] ? toRecord(rows[0]) : null;
+  // Part of Browser Audio Record #9.
+  return rows[0] ? ((await withMedia([toRecord(rows[0])]))[0] ?? null) : null;
 }
 
 /**
@@ -204,7 +211,8 @@ recordsRouter.get("/", async (req, res) => {
       order by records.created_at desc`,
       [siteId.trim()],
     );
-    res.status(200).json(rows.map(toRecord));
+    // Part of Browser Audio Record #9.
+    res.status(200).json(await withMedia(rows.map(toRecord)));
     return;
   }
 
@@ -265,7 +273,8 @@ recordsRouter.get("/region", async (req, res) => {
        order by records.created_at desc`,
       [w, s, e, n],
     );
-    res.status(200).json(rows.map(toRecord));
+    // Part of Browser Audio Record #9.
+    res.status(200).json(await withMedia(rows.map(toRecord)));
     return;
   }
 
@@ -294,7 +303,8 @@ recordsRouter.get("/region", async (req, res) => {
        order by records.created_at desc`,
       [lon, latitude, radius],
     );
-    res.status(200).json(rows.map(toRecord));
+    // Part of Browser Audio Record #9.
+    res.status(200).json(await withMedia(rows.map(toRecord)));
     return;
   }
 
@@ -323,7 +333,8 @@ recordsRouter.get("/by-contributor", async (req, res) => {
      order by records.created_at desc`,
     [displayName],
   );
-  res.status(200).json(rows.map(toRecord));
+  // Part of Browser Audio Record #9.
+  res.status(200).json(await withMedia(rows.map(toRecord)));
 });
 
 /**
@@ -392,7 +403,8 @@ recordsRouter.get("/by-date", async (req, res) => {
      order by records.created_at desc`,
     [startIso, endIso],
   );
-  res.status(200).json(rows.map(toRecord));
+  // Part of Browser Audio Record #9.
+  res.status(200).json(await withMedia(rows.map(toRecord)));
 });
 
 /**
@@ -413,7 +425,8 @@ recordsRouter.get("/by-language", async (req, res) => {
      order by records.created_at desc`,
     [parsedLanguage.data],
   );
-  res.status(200).json(rows.map(toRecord));
+  // Part of Browser Audio Record #9.
+  res.status(200).json(await withMedia(rows.map(toRecord)));
 });
 
 /**
@@ -458,77 +471,77 @@ recordsRouter.get("/:id", async (req, res) => {
  * back from `returning`. The client still sends `createdAt`; whether the server
  * should set that as well is a design question, and it's yours.
  */
-recordsRouter.post('/submit', async (req, res) => {
-    const parsed = newSourceRecord.safeParse(req.body);
+recordsRouter.post("/submit", async (req, res) => {
+  const parsed = newSourceRecord.safeParse(req.body);
 
-    if (!parsed.success) {
-        res.status(400).json({ error: parsed.error.flatten() });
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.flatten() });
+    return;
+  }
+
+  const record = parsed.data;
+
+  // A translation needs a language, and a record it translates that exists.
+  // A `claimId` is stored as it arrives, because claims live in another
+  // layer's database.
+  if (record.parent?.role === "translation") {
+    if (!record.language) {
+      res.status(400).json({ error: "A translation needs a language." });
+      return;
+    }
+
+    const parentId = record.parent.recordId;
+    if (parentId !== undefined) {
+      const missingParent = {
+        error: "The record being translated does not exist.",
+      };
+      if (!UUID_PATTERN.test(parentId)) {
+        res.status(400).json(missingParent);
         return;
+      }
+      const existing = await pool.query("select 1 from records where id = $1", [
+        parentId,
+      ]);
+      if (existing.rows.length === 0) {
+        res.status(400).json(missingParent);
+        return;
+      }
     }
+  }
 
-    const record = parsed.data;
-
-    // A translation needs a language, and a record it translates that exists.
-    // A `claimId` is stored as it arrives, because claims live in another
-    // layer's database.
-    if (record.parent?.role === 'translation') {
-        if (!record.language) {
-            res.status(400).json({ error: 'A translation needs a language.' });
-            return;
-        }
-
-        const parentId = record.parent.recordId;
-        if (parentId !== undefined) {
-            const missingParent = { error: 'The record being translated does not exist.' };
-            if (!UUID_PATTERN.test(parentId)) {
-                res.status(400).json(missingParent);
-                return;
-            }
-            const existing = await pool.query('select 1 from records where id = $1', [parentId]);
-            if (existing.rows.length === 0) {
-                res.status(400).json(missingParent);
-                return;
-            }
-        }
-    }
-
-    const { rows } = await pool.query<Record<string, unknown>>(
-        `insert into records
+  const { rows } = await pool.query<Record<string, unknown>>(
+    `insert into records
          (site_id, contributor_id, note, "text", language, captured_at, submission,
           choices, terms_version, link, parent, collection_id, created_at)
          values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
              returning *`,
-        [
-            record.siteId,
-            record.contributorId,
-            record.note ?? null,
-            record.text ?? null,
-            record.language ?? null,
-            record.capturedAt ?? null,
-            record.submission,
-            record.choices,
-            record.termsVersion,
-            record.link ?? null,
-            record.parent ?? null,
-            record.collectionId ?? null,
-            record.createdAt,
-        ],
-    );
+    [
+      record.siteId,
+      record.contributorId,
+      record.note ?? null,
+      record.text ?? null,
+      record.language ?? null,
+      record.capturedAt ?? null,
+      record.submission,
+      record.choices,
+      record.termsVersion,
+      record.link ?? null,
+      record.parent ?? null,
+      record.collectionId ?? null,
+      record.createdAt,
+    ],
+  );
 
-    res.status(201).json(rows[0] ? toRecord(rows[0]) : null);
+  res.status(201).json(rows[0] ? toRecord(rows[0]) : null);
 });
 
 ////////////////////////////
 //  HTTP PUT Requests     //
 ////////////////////////////
 
-
-
 ////////////////////////////
 //  HTTP PATCH Requests   //
 ////////////////////////////
-
-
 
 ////////////////////////////
 //  HTTP DELETE Requests  //
@@ -598,24 +611,78 @@ recordsRouter.delete("/:id", async (req, res) => {
  * their own table here.
  */
 function toRecord(row: Record<string, unknown>) {
-    const date = (v: unknown) => (v instanceof Date ? v.toISOString() : (v as string | null) ?? undefined);
-    return {
-        id: row.id as string,
-        siteId: row.site_id as string,
-        contributorId: row.contributor_id as string,
-        note: (row.note as string | null) ?? undefined,
-        text: (row.text as string | null) ?? undefined,
-        language: (row.language as string | null) ?? undefined,
-        capturedAt: date(row.captured_at),
-        submission: row.submission as string,
-        media: [],
-        link: (row.link as Record<string, unknown> | null) ?? undefined,
-        parent: (row.parent as Record<string, unknown> | null) ?? undefined,
-        collectionId: (row.collection_id as string | null) ?? undefined,
-        choices: row.choices as Record<string, unknown>,
-        termsVersion: row.terms_version as string,
-        createdAt: date(row.created_at),
+  const date = (v: unknown) =>
+    v instanceof Date ? v.toISOString() : ((v as string | null) ?? undefined);
+  return {
+    id: row.id as string,
+    siteId: row.site_id as string,
+    contributorId: row.contributor_id as string,
+    note: (row.note as string | null) ?? undefined,
+    text: (row.text as string | null) ?? undefined,
+    language: (row.language as string | null) ?? undefined,
+    capturedAt: date(row.captured_at),
+    submission: row.submission as string,
+    media: [],
+    link: (row.link as Record<string, unknown> | null) ?? undefined,
+    parent: (row.parent as Record<string, unknown> | null) ?? undefined,
+    collectionId: (row.collection_id as string | null) ?? undefined,
+    choices: row.choices as Record<string, unknown>,
+    termsVersion: row.terms_version as string,
+    createdAt: date(row.created_at),
+  };
+}
+
+// Part of Browser Audio Record #9.
+/**
+ * Fills in `media` for records that have audio files.
+ *
+ * `toRecord` leaves `media` empty, so this runs after it with one query for
+ * the whole list. A file only counts once its bytes have arrived
+ * (`storage_key` is set), so the result matches the contract's `mediaRef`.
+ * Records with no audio come back unchanged.
+ *
+ * @param records - Records as returned by `toRecord`.
+ * @returns The same records, with `media` set where they have audio.
+ */
+async function withMedia<T extends { id: string }>(records: T[]) {
+  if (records.length === 0)
+    return records.map((record) => ({ ...record, media: [] as MediaRef[] }));
+
+  const { rows } = await pool.query<Record<string, unknown>>(
+    `select id, record_id, content_type, original_filename, storage_key, byte_size,
+                checksum, processing, processing_error, duration_seconds, created_at
+           from audio_records
+          where record_id = any($1::uuid[])
+            and storage_key is not null
+          order by created_at`,
+    [records.map((record) => record.id)],
+  );
+
+  const byRecord = new Map<string, MediaRef[]>();
+  for (const row of rows) {
+    const media: MediaRef = {
+      id: row.id as string,
+      recordId: row.record_id as string,
+      kind: "audio",
+      storageKey: row.storage_key as string,
+      contentType: row.content_type as string,
+      byteSize: Number(row.byte_size),
+      checksum: (row.checksum as string | null) ?? undefined,
+      originalFilename: (row.original_filename as string | null) ?? undefined,
+      processing: row.processing as MediaRef["processing"],
+      processingError: (row.processing_error as string | null) ?? undefined,
+      durationSeconds: (row.duration_seconds as number | null) ?? undefined,
+      derivatives: [],
+      createdAt: (row.created_at as Date).toISOString(),
     };
+    const list = byRecord.get(media.recordId) ?? [];
+    list.push(media);
+    byRecord.set(media.recordId, list);
+  }
+  return records.map((record) => ({
+    ...record,
+    media: byRecord.get(record.id) ?? [],
+  }));
 }
 
 /**
@@ -623,17 +690,18 @@ function toRecord(row: Record<string, unknown>) {
  * Only what the list needs, plus `capturedAt` when it is known.
  */
 function toPendingRecord(row: Record<string, unknown>) {
-    const date = (v: unknown) => (v instanceof Date ? v.toISOString() : (v as string | null) ?? undefined);
-    return {
-        id: String(row.id),
-        siteId: row.site_id as string,
-        contributorId: row.contributor_id as string,
-        language: row.language as string,
-        text: (row.text as string | null) ?? undefined,
-        note: (row.note as string | null) ?? undefined,
-        capturedAt: date(row.captured_at),
-        createdAt: date(row.created_at),
-    };
+  const date = (v: unknown) =>
+    v instanceof Date ? v.toISOString() : ((v as string | null) ?? undefined);
+  return {
+    id: String(row.id),
+    siteId: row.site_id as string,
+    contributorId: row.contributor_id as string,
+    language: row.language as string,
+    text: (row.text as string | null) ?? undefined,
+    note: (row.note as string | null) ?? undefined,
+    capturedAt: date(row.captured_at),
+    createdAt: date(row.created_at),
+  };
 }
 
 /**

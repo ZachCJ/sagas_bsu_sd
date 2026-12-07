@@ -191,7 +191,8 @@ Retrieves a single site by UUID or URL `slug`.
 ---
 
 ### `GET /sites/:idOrSlug/records`
-Retrieves a site along with all records linked to it (`site_id = site.id::text or site_id = site.slug`), ordered newest first (`created_at desc`).
+<!-- Part of Browser Audio Record #9. (from "Draft records are left out" to the end of this paragraph, and the `audio` list in the example below) -->
+Retrieves a site along with all records linked to it (`site_id = site.id::text or site_id = site.slug`), ordered newest first (`created_at desc`). Draft records are left out, so an audio upload that has not finished does not appear. Each record lists its finished audio files in `audio`; only the media `id` is sent, and the playback link is built from it (`GET /records/audio/:mediaId/file`).
 
 * **Path Parameters:**
   | Parameter | Type | Required | Description |
@@ -212,7 +213,14 @@ Retrieves a site along with all records linked to it (`site_id = site.id::text o
           "language": "en",
           "capturedAt": "1955-06-01T00:00:00.000Z",
           "createdAt": "2026-12-02T14:00:00.000Z",
-          "images": []
+          "images": [],
+          "audio": [
+            {
+              "id": "33333333-3333-4333-8333-333333333333",
+              "contentType": "audio/webm",
+              "originalFilename": "recording-2026-12-03T10-20-30-123Z.webm"
+            }
+          ]
         }
       ]
     }
@@ -635,7 +643,45 @@ Validates an incoming record against `newSourceRecord` (`packages/contracts/src/
   * **Responses:** `201 Created` (inserted `image_records` row) or `400 Bad Request` (`{ "error": flattened }`).
 
 #### Audio Subroute (`/records/audio`) — [`src/api-routes/records-audio.ts`](src/api-routes/records-audio.ts)
-* **`GET /records/audio/health`** → `200 OK` `{ "ok": true }` *(upload endpoints pending)*
+
+<!-- Part of Browser Audio Record #9. (this whole Audio Subroute section) -->
+An audio record is made in two requests, so a failed upload can be retried without making a second record. The accepted formats and the size limit live in [`src/api-routes/audioRules.ts`](src/api-routes/audioRules.ts), and the file signature check in [`src/api-routes/audioSignature.ts`](src/api-routes/audioSignature.ts). Migration: [`migrations/016_audio_media.sql`](migrations/016_audio_media.sql).
+
+* **Accepted formats:** `audio/webm`, `audio/ogg`, `audio/mp4` (m4a) and `audio/mpeg` (mp3). Codec suffixes such as `;codecs=opus` are ignored. `wav` and `flac` are not accepted.
+* **Size limit:** 100 MB (`104857600` bytes).
+* **Storage:** files are written through the `mockStorage` stand-in (`src/mock-storage/`, folder `src/mock-storage/data/`, not committed) at `records/<recordId>/<mediaId>/original.<ext>`. That key is stored in `audio_records.storage_key`. It is a key, never a URL. Moving to MinIO or R2 changes `PUT` and `GET` below and nothing else.
+
+* **`GET /records/audio/health`** → `200 OK` `{ "ok": true }`
+
+* **`POST /records/audio`** — step 1: describe the file and make a **draft** record. Drafts are left out of every list and count.
+  * **Body (Zod, `400` with `flatten()` on failure):**
+    | Field | Type | Required | Rules |
+    |---|---|---|---|
+    | `siteId` | `string` | Required | Non-empty |
+    | `contributorId` | `string` | Required | Non-empty |
+    | `note` | `string` | Optional | |
+    | `language` | `en \| eu \| es \| fr` | Optional | |
+    | `capturedAt` | `string` | Optional | |
+    | `choices` | `recordChoices` | Required | See the contract |
+    | `termsVersion` | `string` | Required | Non-empty |
+    | `originalFilename` | `string` | Required | 1 to 255 characters |
+    | `contentType` | `string` | Required | One of the accepted formats |
+    | `byteSize` | `integer` | Required | Greater than 0, at most 100 MB |
+  * **Responses:** `201 Created` `{ "recordId": "…", "mediaId": "…" }`, or `400 Bad Request`.
+
+* **`PUT /records/audio/:mediaId/file`** — step 2: send the bytes. The request body is the file itself (any `content-type`). On success the media becomes `ready` and the record `submitted`, in one transaction.
+  * **Responses:**
+    * `200 OK` `{ "recordId", "mediaId", "processing": "ready", "submission": "submitted" }`. Repeating the request with the same bytes also answers `200` and changes nothing.
+    * `400` the body is empty, or is not the `byteSize` declared in step 1.
+    * `404` the id is not a UUID or names no audio file.
+    * `409` the file is already `ready` and these are different bytes.
+    * `413` the body is over 100 MB.
+    * `415` the first bytes are not the accepted format that was declared (a text file named `.mp3` fails here).
+
+* **`GET /records/audio/:mediaId/file`** — the audio itself, for playback. Supports `Range`, so a player can seek. Stands in for a presigned read link.
+  * **Responses:** `200 OK` or `206 Partial Content` with the file and its `Content-Type`; `404` for an id that is not a UUID, an unknown id, or a file whose bytes have not arrived.
+
+* **Reading records:** `GET /records`, `GET /records/:id` and the search routes now fill in `media` (`mediaRef` shape, `kind: "audio"`, `derivatives: []`) for records with finished audio. `processing` is `ready` once the file is stored; nothing probes the file yet, so `durationSeconds` is not set.
 
 #### Video Subroute (`/records/video`) — [`src/api-routes/records-video.ts`](src/api-routes/records-video.ts)
 * **`GET /records/video/health`** → `200 OK` `{ "ok": true }` *(upload endpoints pending)*

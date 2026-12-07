@@ -5,6 +5,8 @@ import markUrl from "../../../../packages/brand/mark.svg";
 import wordmarkUrl from "../../../../packages/brand/wordmark.svg";
 import AudioDemoPage from "../features/audio/AudioDemoPage";
 import AudioListPage from "../features/audio/AudioListPage";
+// Part of Browser Audio Record #9.
+import AudioRecordPage from "../features/audio/AudioRecordPage";
 import CreateRecordPage from "./CreateRecordPage";
 import Homepage from "./homepage";
 import PendingTranslationsPage from "./PendingTranslationsPage";
@@ -36,6 +38,9 @@ export default function App() {
         {/* Play one recording */}
         <Route path="/audio-demo/:sampleId" element={<AudioDemoPage />} />
         <Route path="/records/new" element={<CreateRecordPage />} />
+        {/* Part of Browser Audio Record #9. */}
+        {/* Record or upload audio for a place: needs a guest profile and ?siteId= */}
+        <Route path="/records/new/audio" element={<AudioRecordPage />} />
         <Route path="/records/:id" element={<RecordPage />} />
         <Route path="/search" element={<SearchPage />} />
 

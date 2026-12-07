@@ -2,7 +2,11 @@ import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router";
 
 import type { MapApi, SiteRecords } from "../api/types";
+// Part of Browser Audio Record #9.
+import { audioApi } from "../api/audioApi";
 import { mapApi as defaultApi } from "../api/mapApi";
+// Part of Browser Audio Record #9.
+import AudioPlayer from "../features/audio/AudioPlayer";
 import { formatDate, recordCountLabel } from "./format";
 
 type State =
@@ -76,8 +80,18 @@ export default function SiteRecordsPage({
             {recordCountLabel(state.site.records.length)}
           </p>
           <p>
-            <Link to={`/records/new?siteId=${encodeURIComponent(state.site.siteId)}`}>
-              + Add a written record to this place
+            <Link
+              to={`/records/new?siteId=${encodeURIComponent(state.site.siteId)}`}
+            >
+              {/* Part of Browser Audio Record #9. */}
+              + Add a record to this place
+            </Link>
+            {/* Part of Browser Audio Record #9. */}
+            {" · "}
+            <Link
+              to={`/records/new/audio?siteId=${encodeURIComponent(state.site.siteId)}`}
+            >
+              + Add an audio record
             </Link>
           </p>
 
@@ -100,6 +114,18 @@ export default function SiteRecordsPage({
                       {record.note && (
                         <p className="site-record__note">{record.note}</p>
                       )}
+
+                      {/* Part of Browser Audio Record #9. */}
+                      {record.audio?.map((audio) => (
+                        <AudioPlayer
+                          key={audio.id}
+                          src={audioApi.audioFileUrl(audio.id)}
+                          title={audio.originalFilename ?? "Recording"}
+                          {...(audio.durationSeconds === undefined
+                            ? {}
+                            : { durationSeconds: audio.durationSeconds })}
+                        />
+                      ))}
 
                       {record.images.length > 0 && (
                         <div className="site-record__images">

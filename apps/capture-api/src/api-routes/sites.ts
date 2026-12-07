@@ -1,12 +1,15 @@
 import express from "express";
+
 import type { Site } from "@sagas/contracts";
 import { site } from "@sagas/contracts";
+
 import { pool } from "../db";
 
 const sitesRouter = express.Router();
 
 /** Record and Site IDs are UUIDs. Anything else cannot name an ID. */
-const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const UUID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Schema for creating a new site without server-assigned id and slug. */
 const newSiteSchema = site.omit({ id: true, slug: true });
@@ -27,7 +30,8 @@ function toSite(row: Record<string, unknown>): Site {
     coordinates: [Number(row.lng), Number(row.lat)],
     address: (row.address as string | null) ?? "",
     city: (row.city as string | null) ?? "Boise",
-    coordinatePrecision: (row.coordinate_precision ?? "approximate") as "approximate" | "surveyed",
+    coordinatePrecision: (row.coordinate_precision ?? "approximate") as
+      "approximate" | "surveyed",
   };
 }
 
@@ -46,7 +50,10 @@ function generateSlug(name: string): string {
 /**
  * Ensures slug uniqueness across all sites in the database.
  */
-async function getUniqueSlug(baseSlug: string, excludeId?: string): Promise<string> {
+async function getUniqueSlug(
+  baseSlug: string,
+  excludeId?: string,
+): Promise<string> {
   const { rows } = await pool.query<{ slug: string }>(
     `select slug from sites where (slug = $1 or slug like $2) and ($3::uuid is null or id <> $3::uuid)`,
     [baseSlug, `${baseSlug}-%`, excludeId ?? null],
@@ -156,7 +163,9 @@ sitesRouter.get("/:idOrSlug/records", async (req, res) => {
     ? `select id, slug, name, address from sites where id = $1::uuid`
     : `select id, slug, name, address from sites where slug = $1`;
 
-  const siteResult = await pool.query<Record<string, unknown>>(siteQuery, [idOrSlug]);
+  const siteResult = await pool.query<Record<string, unknown>>(siteQuery, [
+    idOrSlug,
+  ]);
   const foundSite = siteResult.rows[0];
   if (!foundSite) {
     res.status(404).json({ error: "Site not found." });
@@ -168,12 +177,54 @@ sitesRouter.get("/:idOrSlug/records", async (req, res) => {
   const recordsResult = await pool.query<Record<string, unknown>>(
     `select id, note, "text", language, captured_at, created_at
        from records
-      where site_id = $1 or site_id = $2
+      where (site_id = $1 or site_id = $2)
+        -- Part of Browser Audio Record #9.
+        and submission <> 'draft'
       order by created_at desc`,
     [siteId, String(foundSite.slug)],
   );
 
-  const date = (v: unknown) => (v instanceof Date ? v.toISOString() : (v as string | null) ?? undefined);
+  // Part of Browser Audio Record #9.
+  // Audio files that have arrived, by record. Only the media id goes out: the
+  // page builds the playback link from it, so no link is ever stored.
+  const audioByRecord = new Map<
+    string,
+    {
+      id: string;
+      contentType: string;
+      durationSeconds?: number;
+      originalFilename?: string;
+    }[]
+  >();
+  if (recordsResult.rows.length > 0) {
+    const audioResult = await pool.query<Record<string, unknown>>(
+      `select id, record_id, content_type, duration_seconds, original_filename
+         from audio_records
+        where record_id = any($1::uuid[])
+          and storage_key is not null
+          and processing = 'ready'
+        order by created_at`,
+      [recordsResult.rows.map((row) => String(row.id))],
+    );
+    for (const row of audioResult.rows) {
+      const recordId = String(row.record_id);
+      const list = audioByRecord.get(recordId) ?? [];
+      list.push({
+        id: String(row.id),
+        contentType: String(row.content_type),
+        ...(typeof row.duration_seconds === "number"
+          ? { durationSeconds: row.duration_seconds }
+          : {}),
+        ...(typeof row.original_filename === "string"
+          ? { originalFilename: row.original_filename }
+          : {}),
+      });
+      audioByRecord.set(recordId, list);
+    }
+  }
+
+  const date = (v: unknown) =>
+    v instanceof Date ? v.toISOString() : ((v as string | null) ?? undefined);
 
   res.status(200).json({
     siteId,
@@ -187,6 +238,8 @@ sitesRouter.get("/:idOrSlug/records", async (req, res) => {
       capturedAt: date(row.captured_at),
       createdAt: date(row.created_at) ?? new Date().toISOString(),
       images: [],
+      // Part of Browser Audio Record #9.
+      audio: audioByRecord.get(String(row.id)) ?? [],
     })),
   });
 });
@@ -199,7 +252,7 @@ sitesRouter.get("/:idOrSlug/records", async (req, res) => {
  * Create or bundle a site location.
  *
  * Bundling should help with Map legibility
- * 
+ *
  * Deduplication & Bundling:
  * Checks if a site already exists at the same normalized address or within 5 meters
  * using PostGIS ST_DWithin. If found, merges any new nicknames into aka and returns
@@ -212,7 +265,8 @@ sitesRouter.post("/", async (req, res) => {
     return;
   }
 
-  const { name, aka, coordinates, address, city, coordinatePrecision } = parsed.data;
+  const { name, aka, coordinates, address, city, coordinatePrecision } =
+    parsed.data;
   const [lng, lat] = coordinates;
 
   // 1. Deduplication check using PostGIS geography ST_DWithin (5 meters) and normalized address
@@ -237,7 +291,9 @@ sitesRouter.post("/", async (req, res) => {
 
   const existing = checkDuplicate.rows[0];
   if (existing) {
-    const existingAka = new Set(Array.isArray(existing.aka) ? existing.aka.map(String) : []);
+    const existingAka = new Set(
+      Array.isArray(existing.aka) ? existing.aka.map(String) : [],
+    );
     let updated = false;
 
     if (name !== existing.name && !existingAka.has(name)) {
@@ -253,10 +309,10 @@ sitesRouter.post("/", async (req, res) => {
 
     if (updated) {
       const mergedAka = Array.from(existingAka);
-      await pool.query(`update sites set aka = $1, updated_at = now() where id = $2`, [
-        mergedAka,
-        existing.id,
-      ]);
+      await pool.query(
+        `update sites set aka = $1, updated_at = now() where id = $2`,
+        [mergedAka, existing.id],
+      );
       existing.aka = mergedAka;
     }
 
@@ -325,13 +381,18 @@ const handleUpdate = async (req: express.Request, res: express.Response) => {
   }
 
   const data = parsed.data;
-  
+
   const newName = data.name ?? String(current.name);
-  const newAka = data.aka ?? (Array.isArray(current.aka) ? current.aka.map(String) : []);
+  const newAka =
+    data.aka ?? (Array.isArray(current.aka) ? current.aka.map(String) : []);
   const newAddress = data.address ?? String(current.address);
   const newCity = data.city ?? String(current.city);
-  const newPrecision = data.coordinatePrecision ?? String(current.coordinate_precision);
-  const newCoordinates = data.coordinates ?? [Number(current.lng), Number(current.lat)];
+  const newPrecision =
+    data.coordinatePrecision ?? String(current.coordinate_precision);
+  const newCoordinates = data.coordinates ?? [
+    Number(current.lng),
+    Number(current.lat),
+  ];
 
   // Update slug if name changed
   let newSlug = String(current.slug);
@@ -383,11 +444,10 @@ sitesRouter.patch("/:id", handleUpdate);
 //  HTTP DELETE Request   //
 ////////////////////////////
 
-
 /**
  * WARNING: Be extremely careful using this endpoint
  * Should only be used for removing dev test data
- * 
+ *
  */
 sitesRouter.delete("/:id", async (req, res) => {
   const { id } = req.params;
