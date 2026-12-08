@@ -1,0 +1,441 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>App Previews · Sagas Content Layer — The Bitweavers</title>
+    <meta
+      name="description"
+      content="Interface screenshots of the Sagas Content Layer contributing web app (apps/capture-web) built by The Bitweavers."
+    />
+    <link rel="icon" href="./assets/favicon.svg" type="image/svg+xml" />
+    <link
+      rel="icon"
+      href="./assets/favicon-32.png"
+      sizes="32x32"
+      type="image/png"
+    />
+    <link
+      rel="icon"
+      href="./assets/favicon-16.png"
+      sizes="16x16"
+      type="image/png"
+    />
+    <link rel="apple-touch-icon" href="./assets/apple-touch-icon.png" />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
+
+    <header class="site-header">
+      <div class="header-inner container">
+        <a
+          class="brand-link"
+          href="./index.html"
+          aria-label="Sagas Content Layer home"
+        >
+          <img
+            class="brand-wordmark"
+            src="./assets/wordmark.svg"
+            alt="Sagas"
+            width="90"
+            height="32"
+          />
+          <span class="brand-divider" aria-hidden="true"></span>
+          <span class="brand-team">Content Layer · The Bitweavers</span>
+        </a>
+
+        <nav aria-label="Primary navigation">
+          <ul class="nav-list">
+            <li><a href="./index.html#overview">Overview</a></li>
+            <li><a href="./index.html#capabilities">Capabilities</a></li>
+            <li><a href="./index.html#architecture">Architecture</a></li>
+            <li><a href="./index.html#api">API</a></li>
+            <li>
+              <a href="./previews.html" aria-current="page">Previews</a>
+            </li>
+            <li><a href="./index.html#team">Team</a></li>
+          </ul>
+        </nav>
+      </div>
+    </header>
+
+    <main id="main">
+      <section class="hero hero-compact">
+        <div class="container">
+          <p class="eyebrow">
+            <span class="eyebrow-dot" aria-hidden="true"></span>
+            apps/capture-web · Interface Walkthrough
+          </p>
+
+          <h1>Content Layer <span class="dotted-accent">App Previews</span></h1>
+
+          <p class="hero-lead">
+            Screenshots from the live contributing web interface—covering the
+            Mapbox GL story map, place search, written and browser-recorded
+            audio submissions, translation queue, and anonymous guest profiles.
+            Click any screenshot to inspect it full size.
+          </p>
+
+          <div class="hero-actions">
+            <a class="btn btn-secondary" href="./index.html">
+              ← Back to Overview
+            </a>
+            <a
+              class="btn btn-primary"
+              href="https://github.com/Keys-481/fa26-11-The-Bitweavers"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              View Repository on GitHub
+            </a>
+          </div>
+        </div>
+      </section>
+
+      <section class="section section-tint">
+        <div class="container">
+          <div
+            class="filter-bar"
+            role="group"
+            aria-label="Filter app previews by workflow"
+          >
+            <button
+              class="filter-btn"
+              type="button"
+              data-preview-filter="all"
+              aria-pressed="true"
+            >
+              All (9)
+            </button>
+            <button
+              class="filter-btn"
+              type="button"
+              data-preview-filter="map"
+              aria-pressed="false"
+            >
+              Map &amp; Places (4)
+            </button>
+            <button
+              class="filter-btn"
+              type="button"
+              data-preview-filter="capture"
+              aria-pressed="false"
+            >
+              Record Capture (3)
+            </button>
+            <button
+              class="filter-btn"
+              type="button"
+              data-preview-filter="workflow"
+              aria-pressed="false"
+            >
+              Translation &amp; Profile (2)
+            </button>
+          </div>
+
+          <p
+            id="preview-filter-status"
+            class="section-intro"
+            aria-live="polite"
+          >
+            Showing 9 screenshots.
+          </p>
+
+          <div class="gallery-grid">
+            <figure class="preview-card" data-preview-group="map">
+              <button
+                class="preview-trigger"
+                type="button"
+                data-lightbox-src="./assets/Sagas%20Homepage.png"
+                data-lightbox-title="Story Map Homepage"
+                data-lightbox-caption="Interactive Mapbox GL map centered on Boise showing place pins, visible place counts, + Add a Place action, and active guest session status."
+              >
+                <img
+                  src="./assets/Sagas%20Homepage.png"
+                  alt="Sagas Content Layer homepage displaying an interactive Mapbox GL map of Boise with story node pins and an Add a Place button"
+                  loading="eager"
+                />
+              </button>
+              <figcaption class="preview-body">
+                <span class="card-tag">Map &amp; Places</span>
+                <h3>Story Map Homepage</h3>
+                <p>
+                  Mapbox GL GeoJSON story nodes across Boise with visible place
+                  counts, guest session indicator, and a button to drop a new
+                  place pin.
+                </p>
+              </figcaption>
+            </figure>
+
+            <figure class="preview-card" data-preview-group="map">
+              <button
+                class="preview-trigger"
+                type="button"
+                data-lightbox-src="./assets/Sagas%20Homepage%20Active%20Node.png"
+                data-lightbox-title="Active Map Pin Preview"
+                data-lightbox-caption="Clicking or hovering a map pin opens a place preview popup showing record count and direct actions to View stories or Add a record."
+              >
+                <img
+                  src="./assets/Sagas%20Homepage%20Active%20Node.png"
+                  alt="Story map with an active pin popup displaying record count and View stories and Add a record buttons"
+                  loading="lazy"
+                />
+              </button>
+              <figcaption class="preview-body">
+                <span class="card-tag">Map &amp; Places</span>
+                <h3>Active Map Pin Preview</h3>
+                <p>
+                  Selecting a node pins open a summary popup with record counts
+                  and direct shortcuts to view existing stories or contribute a
+                  new record.
+                </p>
+              </figcaption>
+            </figure>
+
+            <figure class="preview-card" data-preview-group="map">
+              <button
+                class="preview-trigger"
+                type="button"
+                data-lightbox-src="./assets/Search%20Page.png"
+                data-lightbox-title="Browse &amp; Search Places"
+                data-lightbox-caption="Place directory and search interface matching site names or nicknames against live record counts."
+              >
+                <img
+                  src="./assets/Search%20Page.png"
+                  alt="Browse and search places page showing a search input and a list of Boise places with record counts"
+                  loading="lazy"
+                />
+              </button>
+              <figcaption class="preview-body">
+                <span class="card-tag">Map &amp; Places</span>
+                <h3>Browse &amp; Search Places</h3>
+                <p>
+                  Search places by name or alias with debounced queries and live
+                  attached record counts per location.
+                </p>
+              </figcaption>
+            </figure>
+
+            <figure class="preview-card" data-preview-group="map">
+              <button
+                class="preview-trigger"
+                type="button"
+                data-lightbox-src="./assets/Example%20Location%20Page.png"
+                data-lightbox-title="Location Records &amp; Audio Playback"
+                data-lightbox-caption="Site records page displaying a contributed audio recording with inline playback controls alongside a written record and Edit place option."
+              >
+                <img
+                  src="./assets/Example%20Location%20Page.png"
+                  alt="Example Location page showing 2 contributed records including an inline webm audio player and a written story"
+                  loading="lazy"
+                />
+              </button>
+              <figcaption class="preview-body">
+                <span class="card-tag">Map &amp; Places</span>
+                <h3>Location Records &amp; Playback</h3>
+                <p>
+                  Displays everything shared at a place—including inline audio
+                  players for uploaded recordings, written records, and a place
+                  editor.
+                </p>
+              </figcaption>
+            </figure>
+
+            <figure class="preview-card" data-preview-group="capture">
+              <button
+                class="preview-trigger"
+                type="button"
+                data-lightbox-src="./assets/Add%20Record%20Page.png"
+                data-lightbox-title="Add a Record Chooser"
+                data-lightbox-caption="Contribution entry screen confirming the guest contributor, target place, and offering Write it or Record audio paths."
+              >
+                <img
+                  src="./assets/Add%20Record%20Page.png"
+                  alt="Add a record page asking how the contributor wants to add a story: Write it or Record audio"
+                  loading="lazy"
+                />
+              </button>
+              <figcaption class="preview-body">
+                <span class="card-tag">Record Capture</span>
+                <h3>Add a Record Chooser</h3>
+                <p>
+                  Guides contributors to attach either a written story or a
+                  voice recording/audio upload to the selected place under their
+                  guest session.
+                </p>
+              </figcaption>
+            </figure>
+
+            <figure class="preview-card" data-preview-group="capture">
+              <button
+                class="preview-trigger"
+                type="button"
+                data-lightbox-src="./assets/Audio%20Record%20Form.png"
+                data-lightbox-title="Audio Record &amp; Upload Form"
+                data-lightbox-caption="In-browser microphone recorder and audio file uploader (webm, ogg, mp4, m4a, mp3 up to 100 MB) with optional note, language, and sharing choices."
+              >
+                <img
+                  src="./assets/Audio%20Record%20Form.png"
+                  alt="Add an audio record page with Record button, file upload picker, language selector, and sharing choices"
+                  loading="lazy"
+                />
+              </button>
+              <figcaption class="preview-body">
+                <span class="card-tag">Record Capture</span>
+                <h3>Audio Record &amp; Upload Form</h3>
+                <p>
+                  Supports live browser microphone recording or uploading audio
+                  files up to 100 MB, paired with language metadata and explicit
+                  sharing choices.
+                </p>
+              </figcaption>
+            </figure>
+
+            <figure class="preview-card" data-preview-group="capture">
+              <button
+                class="preview-trigger"
+                type="button"
+                data-lightbox-src="./assets/Written%20Record%20Form.png"
+                data-lightbox-title="Written Record Submission Form"
+                data-lightbox-caption="Written record form capturing story text, context note, source language, optional event date, and per-record privacy and student access choices."
+              >
+                <img
+                  src="./assets/Written%20Record%20Form.png"
+                  alt="Contribute a written record form with story text box, context note, language selector, date field, and sharing choices"
+                  loading="lazy"
+                />
+              </button>
+              <figcaption class="preview-body">
+                <span class="card-tag">Record Capture</span>
+                <h3>Written Record Form</h3>
+                <p>
+                  Captures written stories, optional provenance notes, language
+                  selection, event dates, and contributor privacy controls.
+                </p>
+              </figcaption>
+            </figure>
+
+            <figure class="preview-card" data-preview-group="workflow">
+              <button
+                class="preview-trigger"
+                type="button"
+                data-lightbox-src="./assets/Translation%20Queue.png"
+                data-lightbox-title="Records Waiting for Translation"
+                data-lightbox-caption="Translation queue listing Spanish (es) and Basque (eu) records with a language filter dropdown and Give a translation links."
+              >
+                <img
+                  src="./assets/Translation%20Queue.png"
+                  alt="Records waiting for a translation page showing Spanish and Basque entries with language filtering"
+                  loading="lazy"
+                />
+              </button>
+              <figcaption class="preview-body">
+                <span class="card-tag">Translation &amp; Profile</span>
+                <h3>Translation Queue</h3>
+                <p>
+                  Lists records submitted in languages other than English (such
+                  as Spanish and Basque) so contributors can add attributed
+                  translations.
+                </p>
+              </figcaption>
+            </figure>
+
+            <figure class="preview-card" data-preview-group="workflow">
+              <button
+                class="preview-trigger"
+                type="button"
+                data-lightbox-src="./assets/Guest%20Profile%20Form.png"
+                data-lightbox-title="Guest Profile &amp; Terms"
+                data-lightbox-caption="Anonymous guest profile page showing the generated profile UUID, optional display name and affiliation, and provisional-0.2 terms agreement."
+              >
+                <img
+                  src="./assets/Guest%20Profile%20Form.png"
+                  alt="Guest profile form displaying anonymous profile ID, optional display name, affiliation field, and provisional-0.2 terms checkbox"
+                  loading="lazy"
+                />
+              </button>
+              <figcaption class="preview-body">
+                <span class="card-tag">Translation &amp; Profile</span>
+                <h3>Guest Profile &amp; Terms</h3>
+                <p>
+                  Automatic anonymous guest identity stored in the browser, with
+                  optional display name, affiliation, and explicit terms
+                  tracking (<code>provisional-0.2</code>).
+                </p>
+              </figcaption>
+            </figure>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <dialog
+      id="preview-lightbox"
+      class="lightbox"
+      aria-labelledby="lightbox-title"
+    >
+      <div class="lightbox-frame">
+        <div class="lightbox-header">
+          <div>
+            <h2 id="lightbox-title" class="lightbox-title"></h2>
+            <p id="lightbox-caption" class="lightbox-caption"></p>
+          </div>
+          <button
+            id="lightbox-close"
+            class="lightbox-close"
+            type="button"
+            aria-label="Close preview"
+          >
+            Close ✕
+          </button>
+        </div>
+        <div class="lightbox-media">
+          <img id="lightbox-image" src="" alt="" />
+        </div>
+      </div>
+    </dialog>
+
+    <footer class="site-footer">
+      <div class="footer-inner container">
+        <div class="footer-brand">
+          <img
+            class="footer-wordmark"
+            src="./assets/wordmark-on-ink.svg"
+            alt="Sagas"
+            width="112"
+            height="40"
+          />
+          <p class="footer-credit">
+            <strong>The Bitweavers · Content Layer</strong><br />
+            Sponsored by Civum, Inc.
+          </p>
+        </div>
+
+        <div class="footer-links">
+          <a href="./index.html">Overview</a>
+          <a
+            href="https://github.com/Keys-481/fa26-11-The-Bitweavers"
+            target="_blank"
+            rel="noopener noreferrer"
+            >GitHub Repo</a
+          >
+          <a
+            href="https://sagasproject.org/"
+            target="_blank"
+            rel="noopener noreferrer"
+            >sagasproject.org</a
+          >
+          <a
+            href="https://crowdforge.dev"
+            target="_blank"
+            rel="noopener noreferrer"
+            >Civum PBC</a
+          >
+        </div>
+      </div>
+    </footer>
+
+    <script src="./script.js" defer></script>
+  </body>
+</html>
