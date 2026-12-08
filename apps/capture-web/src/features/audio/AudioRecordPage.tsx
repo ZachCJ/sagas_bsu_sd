@@ -32,6 +32,7 @@ import type { RecordedAudio } from "./useAudioRecorder";
 import { audioApi, AudioApiError } from "../../api/audioApi";
 import { CURRENT_TERMS_VERSION } from "../../api/guestApi";
 import { siteApi } from "../../api/siteApi";
+import { useGuestAuth } from "../../app/GuestAuthContext";
 import RecordChoicesFields, {
   DEFAULT_SHARING,
   toRecordChoices,
@@ -88,6 +89,7 @@ export default function AudioRecordPage() {
  * @param props - The guest, who the record is attributed to.
  */
 function AudioRecordForm({ guest }: { guest: Contributor }) {
+  const { profileCompleted } = useGuestAuth();
   const [searchParams] = useSearchParams();
   const siteId = searchParams.get("siteId")?.trim() ?? "";
   const store = useMemo(() => createAudioDraftStore(), []);
@@ -460,10 +462,22 @@ function AudioRecordForm({ guest }: { guest: Contributor }) {
   const topError = recorder.error ?? fileError;
 
   const banner = (
-    <p className="guest-banner">
-      Contributing as <strong>{guest.displayName}</strong>
-      {guest.institution ? ` (${guest.institution})` : ""}
-    </p>
+    <div className="guest-banner">
+      <span>
+        Contributing as <strong>{guest.displayName}</strong>
+        {guest.institution ? ` (${guest.institution})` : ""}
+        {!profileCompleted && (
+          <>
+            {" "}
+            — optionally add your display name or affiliation in your profile,
+            or continue right away.
+          </>
+        )}
+      </span>
+      <Link to="/profile" className="text-xs font-medium">
+        {profileCompleted ? "Edit profile" : "Personalize profile"}
+      </Link>
+    </div>
   );
 
   if (!siteId) {

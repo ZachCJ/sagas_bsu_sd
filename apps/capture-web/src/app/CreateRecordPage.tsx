@@ -10,8 +10,6 @@ import { CURRENT_TERMS_VERSION } from "../api/guestApi";
 import { recordApi } from "../api/recordApi";
 import { siteApi } from "../api/siteApi";
 import { useGuestAuth } from "./GuestAuthContext";
-// Part of Browser Audio Record #9. (these imports and records.css)
-import GuestProfileStep from "./GuestProfileStep";
 import RecordChoicesFields, {
   DEFAULT_SHARING,
   toRecordChoices,
@@ -32,8 +30,7 @@ export default function CreateRecordPage() {
   const [searchParams] = useSearchParams();
   const siteId = searchParams.get("siteId")?.trim() ?? "";
 
-  // Part of Browser Audio Record #9. (the guest profile parts moved to GuestProfileStep.tsx)
-  const { status, guest } = useGuestAuth();
+  const { status, guest, profileCompleted, error: authError } = useGuestAuth();
 
   // Selected site details (loaded from ?siteId= parameter)
   const [site, setSite] = useState<Site | null>(null);
@@ -142,21 +139,38 @@ export default function CreateRecordPage() {
 
   return (
     <main>
-      {/* Part of Browser Audio Record #9. */}
       <h1>
         {mode === "write" ? "Contribute a written record" : "Add a record"}
       </h1>
 
-      {/* Part of Browser Audio Record #9. (replaces the guest profile markup, moved to GuestProfileStep.tsx) */}
-      {/* The guest profile comes first; it renders nothing once the profile is finished. */}
-      <GuestProfileStep onCancel={() => void navigate("/")} />
+      {status === "checking" && (
+        <p role="status">Starting your guest session…</p>
+      )}
+
+      {status === "error" && (
+        <p role="alert">
+          {authError ?? "Could not start a guest session. Please reload."}
+        </p>
+      )}
 
       {status === "authenticated" && guest && (
         <>
-          <p className="guest-banner">
-            Contributing as <strong>{guest.displayName}</strong>
-            {guest.institution ? ` (${guest.institution})` : ""}
-          </p>
+          <div className="guest-banner">
+            <span>
+              Contributing as <strong>{guest.displayName}</strong>
+              {guest.institution ? ` (${guest.institution})` : ""}
+              {!profileCompleted && (
+                <>
+                  {" "}
+                  — optionally add your display name or affiliation in your
+                  profile, or continue right away.
+                </>
+              )}
+            </span>
+            <Link to="/profile" className="text-xs font-medium">
+              {profileCompleted ? "Edit profile" : "Personalize profile"}
+            </Link>
+          </div>
 
           {!siteId ? (
             <section className="guest-onboarding">

@@ -499,7 +499,7 @@ recordsRouter.get("/:id/transcripts", async (req, res) => {
  * back from `returning`. The client still sends `createdAt`; whether the server
  * should set that as well is a design question, and it's yours.
  */
-recordsRouter.post("/submit", async (req, res) => {
+const handleSubmit: express.RequestHandler = async (req, res) => {
   const parsed = newSourceRecord.safeParse(req.body);
 
   if (!parsed.success) {
@@ -584,7 +584,10 @@ recordsRouter.post("/submit", async (req, res) => {
   );
 
   res.status(201).json(rows[0] ? toRecord(rows[0]) : null);
-});
+};
+
+recordsRouter.post("/", handleSubmit);
+recordsRouter.post("/submit", handleSubmit);
 
 ////////////////////////////
 //  HTTP PUT Requests     //
@@ -631,7 +634,9 @@ recordsRouter.delete("/:id", async (req, res) => {
   );
 
   if (translations.rows.length > 0) {
-    res.status(409).json({ error: "This record has translations. Delete them first." });
+    res
+      .status(409)
+      .json({ error: "This record has translations. Delete them first." });
     return;
   }
 

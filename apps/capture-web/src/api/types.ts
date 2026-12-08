@@ -91,8 +91,8 @@ export interface SiteRecords {
  * both implement it, so switching between them changes nothing in the UI.
  */
 export interface MapApi {
-  /** Nodes inside the given bounds. */
-  getNodes(bounds: Bounds): Promise<MapNode[]>;
+  /** Nodes inside the given bounds, or all nodes when bounds are omitted. */
+  getNodes(bounds?: Bounds): Promise<MapNode[]>;
   /** The hover preview for one node. */
   getPreview(siteId: string): Promise<NodePreview>;
   /** The records for one place, or `null` when the place does not exist. */
