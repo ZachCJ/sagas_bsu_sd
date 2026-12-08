@@ -448,6 +448,34 @@ recordsRouter.get("/:id", async (req, res) => {
   res.status(200).json(found);
 });
 
+/**
+ * Every transcript of a recording (`GET /records/:id/transcripts`), oldest first.
+ * Drafts are included. Two transcripts of the same window both appear, each
+ * with its own contributor. A record that exists but has no transcripts
+ * answers 200 with an empty list.
+ */
+recordsRouter.get("/:id/transcripts", async (req, res) => {
+  const { id } = req.params;
+  if (typeof id !== "string" || !UUID_PATTERN.test(id)) {
+    res.status(404).json({ error: "Record not found." });
+    return;
+  }
+
+  if (!(await fetchRecordById(id))) {
+    res.status(404).json({ error: "Record not found." });
+    return;
+  }
+
+  const { rows } = await pool.query<Record<string, unknown>>(
+    `${RECORD_SELECT}
+      where records.parent->>'role' = 'transcript'
+        and records.parent->>'recordId' = $1
+      order by records.created_at asc, records.id asc`,
+    [id],
+  );
+  res.status(200).json(rows.map(toRecord));
+});
+
 ////////////////////////////
 //  HTTP POST Requests    //
 ////////////////////////////
@@ -509,8 +537,31 @@ recordsRouter.post("/submit", async (req, res) => {
     }
   }
 
-  const { rows } = await pool.query<Record<string, unknown>>(
-    `insert into records
+    // A transcript is written text that points at one recording, and says how it
+    // was made. `window` is optional: leaving it out means the whole recording.
+    // The contract's `recordParent` has already checked the shape of `parent`.
+    // Two transcripts of the same window are both kept, each with its own contributor.
+    if (record.parent?.role === 'transcript') {
+        if (!record.text?.trim()) {
+            res.status(400).json({ error: 'A transcript needs text.' });
+            return;
+        }
+        if (record.parent.recordId === undefined) {
+            res.status(400).json({ error: 'A transcript points at a recording by recordId.' });
+            return;
+        }
+        if (record.parent.method === undefined) {
+            res.status(400).json({ error: 'A transcript needs a method.' });
+            return;
+        }
+        if (!UUID_PATTERN.test(record.parent.recordId) || !(await isRecording(record.parent.recordId))) {
+            res.status(400).json({ error: 'The recording being transcribed does not exist.' });
+            return;
+        }
+    }
+
+    const { rows } = await pool.query<Record<string, unknown>>(
+        `insert into records
          (site_id, contributor_id, note, "text", language, captured_at, submission,
           choices, terms_version, link, parent, collection_id, created_at)
          values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
@@ -600,6 +651,21 @@ recordsRouter.delete("/:id", async (req, res) => {
 ////////////////////////////
 //  Helper Functions      //
 ////////////////////////////
+
+/**
+ * Whether a record is a recording: it has an audio or video file stored.
+ * Only call with a UUID, since the column is uuid.
+ */
+async function isRecording(id: string): Promise<boolean> {
+    const { rows } = await pool.query(
+        `select 1 from audio_records where record_id = $1
+         union all
+         select 1 from video_records where record_id = $1
+         limit 1`,
+        [id],
+    );
+    return rows.length > 0;
+}
 
 /**
  * A database row back into the contract's shape.
