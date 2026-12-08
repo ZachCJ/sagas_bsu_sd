@@ -41,6 +41,68 @@ it. This is the most useful field in the entry.
 
 ---
 
+## 2026-12-07 — a score is its terms added up, in the guides
+
+**Affects:** intelligence layer
+
+**What:** `docs/START-INTELLIGENCE-LAYER.md` and `docs/PHASE-2-INTELLIGENCE-LAYER.md` said how the
+terms combine was yours to decide. They now say you decide how to work out each term, and the score
+is the terms added up. `docs/DESIGN-QUESTIONS.md` adds one candidate answer under "How references
+get added": the person writing a claim highlights part of the text and picks a type, suggestions
+from `findReferences` show up for them to confirm, and the screen prompts them if the claim has no
+references. Which layer builds that screen is open.
+
+**Why:** the sponsor decided in November that a score is its terms added up, and the contract's
+comment on `claimScore` has said so since 2.7.2. The two guides still had the older wording. The
+reference candidate came up at the intelligence layer's meeting on 7 December.
+
+**You need to:**
+- *intelligence layer* — nothing. `findReferences` stays as it is.
+- *experience layer* — nothing.
+- *content layer* — nothing.
+
+## 2026-12-07 — the Hays places go by their descriptors
+
+**Affects:** experience layer
+
+**What:** the two Hays fixture places are named "Hays Shoe Repair" and "Hays Bakery" instead of
+"1114 Hays Street" and "1116 Hays Street". The slugs (`hays-1114`, `hays-1116`), the ids, the
+`aka` names and the private `address` stay as they were.
+
+**Why:** a place shows its descriptor and never its house number (sponsor, 4 December, answering
+the experience layer's naming question). Locals can find "Hays Bakery" and a stranger across the
+country can't. The sponsor said then that he'd rename the fixtures to match.
+
+**You need to:**
+- *experience layer* — sync from upstream. Two of your tests expect the old names:
+  `apps/web/src/app/page.test.tsx` searches for "1114 Hays Street" and "1116 Hays Street", and
+  `apps/web/src/app/api/sites/route.test.ts` expects them as names. Change both to the new names.
+  The `aka` searches ("the shoe repair", "the bakery") still work.
+- *intelligence layer* — nothing.
+- *content layer* — nothing. `apps/capture-web` keeps its own copy of these names in
+  `src/mocks/mapData.ts`, and it doesn't read the fixtures.
+
+## 2026-12-06 — no agreement count on the page
+
+**Affects:** experience layer
+
+**What:** `ConfidenceIndicator` no longer says how many people agree. It shows the claim's
+confidence label and how many independent records back it, and nothing else. `supportSummary`
+takes only the independent record count. The acceptance case `affirmation-without-independence`
+now reads "Show no agreement count, and never present agreement as corroboration."
+
+**Why:** the sponsor decided that readers never see how many people said "sounds right". Sagas
+isn't a site where people vote on what's true, and a visible count turns a passover into a vote.
+The component still showed "N people agree, with no independent record yet", which the sponsor
+caught on 6 December. If a page shows anything, it shows where the claim stands after scoring.
+
+**You need to:**
+- *experience layer* — sync from upstream. If you call `supportSummary` yourself, drop the second
+  argument. Anything you build that reads `passover` counts from `ClaimState` keeps them off the
+  page. They're for the scorer and for choosing which claim comes next.
+- *intelligence layer* — nothing.
+- *content layer* — nothing.
+
 ## 2026-12-06 — two passover questions closed
 
 **Affects:** intelligence layer, experience layer

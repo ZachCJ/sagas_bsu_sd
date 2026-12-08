@@ -22,21 +22,21 @@
  *
  * WHAT IS DELIBERATELY NOT HERE
  *
- * A design. Gray text on white with system fonts is a placeholder and the
+ * A design. Grey text on white with system fonts is a placeholder and the
  * visual identity is your deliverable. Replace all of it.
  *
- * The map. `MapView` is a stub. Integrating Mapbox is the centrepiece of this
- * layer and doing it for you would take the most interesting work in the scope.
+ * The map and searchable list share site summaries, with the list available
+ * alongside the map and when no Mapbox token is configured.
  */
 
-import Link from 'next/link';
 import { DEFAULT_SITE, getSiteState, listSites } from '@sagas/read-model';
-import { MapView } from '@/features/map/MapView';
-import { IntegrityBadge } from '@/features/site/IntegrityBadge';
-import { ConfidenceIndicator } from '@/features/article/ConfidenceIndicator';
+import { ArticleView } from '@/features/article/ArticleView';
+import { MapView, summariseSite } from '@/features/map/MapView';
 
 export default function Page() {
-  const sites = listSites();
+  const sites = listSites().map((site) =>
+    summariseSite(site, getSiteState(site.slug, 't3').integrity),
+  );
   const state = getSiteState(DEFAULT_SITE, 't3');
 
   return (
@@ -61,46 +61,7 @@ export default function Page() {
         <MapView sites={sites} />
       </section>
 
-      <section className="space-y-4">
-        <div className="space-y-2">
-          <h2 className="text-lg font-medium">{state.site.name}</h2>
-          <p className="text-sm text-neutral-600">
-            {state.site.address}, {state.site.city}
-          </p>
-          <IntegrityBadge integrity={state.integrity} />
-        </div>
-
-        {/*
-          Claims arrive ordered by weight, strongest first. Keep that order.
-          It is how the best-supported reading leads without anything being
-          marked "accepted" and without the others being hidden.
-        */}
-        <ol className="space-y-6 border-t border-neutral-200 pt-5">
-          {/* Dispute claims show under the claim they dispute, not as entries of their own. */}
-          {state.claims.filter((c) => c.claim.relation !== 'dispute').map((claim) => (
-            <li key={claim.claim.id} className="space-y-1.5">
-              <p className="text-sm leading-relaxed">
-                {claim.claim.awaitingTranslation
-                  ? claim.claim.sourceLanguageText
-                  : claim.claim.text}
-              </p>
-              <p className="text-xs text-neutral-500">
-                {claim.contributor.displayName}
-                {claim.contributor.fictional && ' · invented'}
-              </p>
-              <ConfidenceIndicator claim={claim} />
-            </li>
-          ))}
-        </ol>
-      </section>
-
-      <footer className="border-t border-neutral-200 pt-5 text-xs text-neutral-600">
-        <Link href="/dev" className="underline">
-          /dev
-        </Link>{' '}
-        renders these components against all four fixture states with the
-        acceptance cases for each.
-      </footer>
+      <ArticleView state={state} />
     </div>
   );
 }

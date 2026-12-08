@@ -82,7 +82,7 @@ export const ACCEPTANCE_CRITERIA: AcceptanceCriterion[] = [
     stateId: 't1',
     subject: 'cl-cs-shop',
     situation: 'One "sounds right", and nobody has brought a record of their own. Independent records: 0.',
-    requirement: 'Never show an agreement count as corroboration.',
+    requirement: 'Show no agreement count, and never present agreement as corroboration.',
     severity: 'must',
   },
   {

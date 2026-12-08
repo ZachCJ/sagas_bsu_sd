@@ -12,8 +12,10 @@
  * It starts with the fixture places and records, and it keeps whatever you send it in memory, so
  * everything you add disappears when it restarts. That's on purpose: nothing invented gets saved.
  *
- * The fixtures have no media files behind them, so `GET /media/...` answers every image with a
- * labelled placeholder. Audio, video and documents have no stand-in.
+ * The fixtures have a file behind every medium except the freight depot's video, in
+ * `packages/fixtures/media`. Under Node, `GET /media/...` serves the file. On a host with no file
+ * system (Workers) it answers an image with a labelled placeholder and anything else with a 404,
+ * so pass `mediaBaseUrl` there and serve the files yourself.
  *
  * Not here yet: uploads and presigned URLs, the guest routes under `/users/guests`, the request
  * queues (C7, C8) and coverage (C4).
@@ -273,10 +275,10 @@ export function createCaptureMock(options: CaptureMockOptions = {}): Handler {
       return json(200, { siteId: place.id, name: place.name, images });
     })
 
-    // A labelled placeholder for any image a record names, because the fixtures have no files.
     // The real file when the mock can read it from the repository, which it can under Node. On
-    // a host with no file system (Workers) an image gets a labelled placeholder and anything else
-    // a 404, so set `mediaBaseUrl` there. Only a storage key a record names is ever read.
+    // a host with no file system (Workers), or for the one medium with no file, an image gets a
+    // labelled placeholder and anything else a 404, so set `mediaBaseUrl` there. Only a storage
+    // key a record names is ever read.
     .on('GET', '/media/:key', async (_request, { key }) => {
       const media = [...records.values()]
         .flatMap((r) => r.media ?? [])

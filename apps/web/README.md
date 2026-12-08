@@ -22,8 +22,13 @@ interface has to survive.
 ```bash
 pnpm install
 cp .env.example .env      # add your own Mapbox token, or don't. See below.
-pnpm dev:web
+pnpm --filter @sagas/ui-api db:up      # needs Docker Desktop running
+pnpm --filter @sagas/ui-api db:seed    # again after every upstream sync
+pnpm dev:web                           # restart it after every seed
 ```
+
+The web app reads from the Experience Postgres database during startup, so the
+database must be running and seeded before `pnpm dev:web`.
 
 Two routes exist:
 
@@ -34,6 +39,20 @@ Two routes exist:
 Use `/dev` while you build. A component that looks right against `t3` and falls
 apart against `t0` is the normal failure, and `t0` is the state most real places
 sit in for a long time.
+
+`/dev` is a development tool, so `SAGAS_DEV_SANDBOX` decides where it runs: on
+under `pnpm dev` and in tests, off in a production build unless a deployment
+sets it to `on`: the fixture preview (P7) will, and the public site won't. See
+`src/lib/dev-sandbox.ts`.
+
+**The other two layers' APIs are settings.** `SAGAS_CAPTURE_API` is the content
+layer's API and `SAGAS_GRAPH_API` the intelligence layer's. Unset, they point at
+the shared mocks (`packages/mock-apis`), which the site mounts at
+`/api/mock/capture` and `/api/mock/graph`. Moving a layer to its real API, or
+back to the mock, is a change to its setting that someone makes on purpose.
+Nothing switches on its own when a call fails. Server code calls another layer
+with `callLayerApi()`; browser code gets the address from a server component.
+See `src/lib/layer-apis.ts`.
 
 **You do not need a Mapbox token to work on this.** With no token, the map area
 renders a list of the same places instead. That list is also how the map's
@@ -51,16 +70,16 @@ const sites = listSites();                        // every place, for the map
 const state = getSiteState(sites[0].slug, 't3');  // 't0' | 't1' | 't2' | 't3'
 ```
 
-Today those functions read fixture JSON off disk.
+Those functions read the experience read model from Postgres, so the database
+has to be up and seeded before `pnpm dev:web` shows anything (see "Run it"
+above). Restart `pnpm dev:web` after every seed. How the data is loaded is in
+`packages/read-model/README.md`.
 
-**Your first infrastructure job is to put a database behind them.** Run Postgres
-locally, design a schema for reading, seed the fixture states into it, and make
-`packages/read-model` query it instead. That is real work and it belongs to whoever holds
-the back end and database roles: schema design, spatial indexing so "everything
+The database work that remains belongs to whoever holds the back end and
+database roles: a schema shaped for reading, spatial indexing so "everything
 within 2km of here" is fast enough to drive a map, and working out what is held
-in memory versus fetched per request.
-
-Do it early. `packages/read-model/README.md` says why.
+in memory versus fetched per request. `packages/read-model/README.md` has the
+details.
 
 It stays local. Nothing here talks to a server anyone else runs, and nothing
 deploys until you decide to.
@@ -128,7 +147,9 @@ design system is your deliverable, and nothing in there is a suggestion.
 
 The idea this project cares most about is in `ConfidenceIndicator`: agreement
 is not corroboration. A claim can have five people agreeing and no
-independent support, because agreeing does not bring a record.
+independent support, because agreeing does not bring a record. So the page
+never shows how many people agree. It shows where the claim stands after
+scoring, and how many independent records back it.
 
 ## When something is behaving strangely
 
@@ -183,6 +204,9 @@ the reasons `apps/ui-api` is a separate app.
 
 Nothing about the local setup changes for any of this. `pnpm dev:web` is the
 same either way.
+
+**How the landing page deploy works,** step by step, including how to switch it
+on once the copy is approved: "Deploying" in `apps/landing/README.md`.
 
 ## Things you might add
 

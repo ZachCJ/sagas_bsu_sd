@@ -45,8 +45,8 @@ the mocks: stand-ins for the content layer's API and the intelligence layer's AP
 | When | What happens |
 | --- | --- |
 | Wednesday 2 December | Every layer opens its first release pull request, by the end of the day |
-| Wednesday 2 to Friday 4 December | Everyone reads the release pull requests and settles questions on them. The experience layer gets the site working on the mocks |
-| Friday 4 December | I merge each release pull request that runs and has no open questions |
+| Wednesday 2 to Saturday 5 December | Everyone reads the release pull requests and settles questions on them. The experience layer gets the site working on the mocks |
+| Sunday 6 December | I merge each release pull request that runs and has no open questions. This moved from Friday, so everyone had the weekend to answer the reviews |
 | Monday 7 December | The experience layer puts up the first version of the site with what I merged, and sends the content layer a guide to finding its screens on it |
 | Wednesday 9 December | Second release pull requests: fixes, and the scorer if it wasn't in the first |
 | Friday 11 December | I merge them, and the site picks them up by Monday 14 December |
