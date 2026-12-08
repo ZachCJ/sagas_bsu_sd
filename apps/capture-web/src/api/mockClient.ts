@@ -41,7 +41,10 @@ export function createMockClient({
   //Turns every place into a node and keeps only those inside visable area using siInBounds
   return {
     getNodes(bounds) {
-      return wait(sites.map(toNode).filter((node) => isInBounds(node, bounds)));
+      const allNodes = sites.map(toNode);
+      return wait(
+        bounds ? allNodes.filter((node) => isInBounds(node, bounds)) : allNodes,
+      );
     },
 
     //Finds place, collects images from all of its records, keeps first 2 and returns them with name
