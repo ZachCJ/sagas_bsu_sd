@@ -75,11 +75,13 @@ we've settled its questions. A release runs when your app starts from the releas
 own tests pass. It doesn't have to be finished. The experience layer can try a release's branch
 before I merge it.
 
-**For the content layer, the first release is required and refining it is the stretch goal.** Open
-your release pull request by the end of Wednesday 2 December, with your app as it is, however
-unfinished, so your screens can be on the site before your semester ends. After that your course
-work comes first: polish, whatever your course asks of you at the end, and answering the experience
-layer's integration requests. Refining the release in the second one is a stretch goal.
+**For the content layer, both releases are required, and the second one is your final version.**
+Open your first release pull request by the end of Wednesday 2 December, with your app as it is,
+however unfinished, so the other layers can read it and your screens can be on the site. Your
+course work is due on Monday 7 December, so your second release is due then too, by midnight. It's
+the version you turn in for your course, with whatever you've addressed from the review of your
+first release. If your course's project handoff covers what H1 asks for, it counts as your handoff
+note.
 
 **For the intelligence layer, the first release has your scorer in it, however unfinished.** It
 doesn't have to pass every scoring rule. Having it upstream, where the other two layers can read it

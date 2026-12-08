@@ -254,6 +254,10 @@ something the diff never will.
 
 ## Sending a release
 
+In short, you bring your `main` up to date with upstream, start a branch from upstream, copy your
+own folders onto it, check what's staged, and open a pull request. The rest of this section is
+those steps in detail.
+
 A release is the only pull request that sends a whole app upstream.
 [`WORKING-TOGETHER.md`](./WORKING-TOGETHER.md) has the dates and what goes in
 each one.
